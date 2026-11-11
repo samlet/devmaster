@@ -298,7 +298,10 @@ func (a *Activities) recipientForApprover(ctx context.Context, assignee string) 
 		return ""
 	}
 	for _, sourceSystem := range []string{subjectSourceApprover, subjectSourceKeycloak} {
-		anchorID, found, err := a.Subjects.ResolveSubject(ctx, sourceSystem, trimmed)
+		// issuer 只对 keycloak 来源有意义:approver 的 id 不在任何 IdP 命名空间里。
+		// a.SubjectIssuer 是 devmaster 自己验签用的 issuer——必须与登记时一致,
+		// 否则解析不到(不同 realm 的同名 sub 是不同的人)。
+		anchorID, found, err := a.Subjects.ResolveSubject(ctx, sourceSystem, a.subjectIssuerFor(sourceSystem), trimmed)
 		if err != nil {
 			if a.Logger != nil {
 				a.Logger.Warn("resolve approver failed",
@@ -324,7 +327,8 @@ func (a *Activities) recipientFor(ctx context.Context, subject string) string {
 	if a.Subjects == nil || trimmed == "" {
 		return ""
 	}
-	anchorID, found, err := a.Subjects.ResolveSubject(ctx, subjectSourceKeycloak, trimmed)
+	anchorID, found, err := a.Subjects.ResolveSubject(ctx, subjectSourceKeycloak,
+		a.subjectIssuerFor(subjectSourceKeycloak), trimmed)
 	if err != nil {
 		// 主体目录故障不影响通知本身：降级到团队收件箱并留痕。
 		if a.Logger != nil {

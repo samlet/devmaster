@@ -63,12 +63,16 @@ func (c *Client) Close() error {
 //
 // 返回 (anchorID, true, nil) 表示命中；(_, false, nil) 表示**没有登记过**——
 // 这是正常结果，调用方应降级而不是重试；只有传输/服务端故障才返回 err。
-func (c *Client) ResolveSubject(ctx context.Context, sourceSystem, externalID string) (string, bool, error) {
+// issuer 是解析键的一部分:OIDC 别名的身份同一性是 (issuer, sub),
+// 不同 realm 的同一个 sub 是两个不同的人,解析时必须分开。
+// 非 OIDC 来源(approver、手机号等)传空。
+func (c *Client) ResolveSubject(ctx context.Context, sourceSystem, issuer, externalID string) (string, bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 	ctx = metadata.AppendToOutgoingContext(ctx, "x-subject-token", c.token, "x-actor", "devmaster")
 	response, err := c.service.Resolve(ctx, &subjectv1.ResolveRequest{
 		SourceSystem: sourceSystem,
+		Issuer:       issuer,
 		ExternalId:   externalID,
 	})
 	if err != nil {

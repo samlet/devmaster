@@ -119,7 +119,7 @@ type WorkLogStore interface {
 
 // SubjectResolver 是主体目录的只读端口（解析 keycloak/<sub> 到锚点）。
 type SubjectResolver interface {
-	ResolveSubject(ctx context.Context, sourceSystem, externalID string) (anchorID string, found bool, err error)
+	ResolveSubject(ctx context.Context, sourceSystem, issuer, externalID string) (anchorID string, found bool, err error)
 }
 
 // ConsoleDeps 是控制台 BFF 通道的依赖：写端点与身份解析。
@@ -1557,7 +1557,10 @@ func (s *Server) handleResolveSubject(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"found": false, "anchor_id": ""})
 		return
 	}
-	anchorID, found, err := s.subjects.ResolveSubject(r.Context(), sourceSystem, externalID)
+	// issuer 是查询参数而不是配置:这个端点本就是排障用的,
+	// 调用方要知道自己查的是哪个 realm 的 sub。
+	issuer := strings.TrimSpace(r.URL.Query().Get("issuer"))
+	anchorID, found, err := s.subjects.ResolveSubject(r.Context(), sourceSystem, issuer, externalID)
 	if err != nil {
 		// 目录故障不阻塞页面：返回 found=false，调用方退化。
 		s.logger.Warn("resolve subject failed",

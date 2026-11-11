@@ -82,6 +82,8 @@ func run() error {
 		}
 		defer resolver.Close()
 		activities.Subjects = resolver
+		// 解析主体时要用与登记时相同的 issuer:身份键是 (issuer, sub)。
+		activities.SubjectIssuer = cfg.Auth.Issuer
 		logger.Info("主体目录已接入", slog.String("address", cfg.Subjects.Address))
 	}
 	if cfg.Notify.Enabled {

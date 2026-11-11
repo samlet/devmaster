@@ -16,7 +16,7 @@ type fakeResolver struct {
 	calls    []string
 }
 
-func (f *fakeResolver) ResolveSubject(_ context.Context, sourceSystem, externalID string) (string, bool, error) {
+func (f *fakeResolver) ResolveSubject(_ context.Context, sourceSystem, _ /*issuer*/, externalID string) (string, bool, error) {
 	f.calls = append(f.calls, sourceSystem+"/"+externalID)
 	return f.anchorID, f.found, f.err
 }
@@ -141,7 +141,7 @@ type mappingResolver struct {
 	calls    []string
 }
 
-func (m *mappingResolver) ResolveSubject(_ context.Context, sourceSystem, externalID string) (string, bool, error) {
+func (m *mappingResolver) ResolveSubject(_ context.Context, sourceSystem, _ /*issuer*/, externalID string) (string, bool, error) {
 	key := sourceSystem + "/" + externalID
 	m.calls = append(m.calls, key)
 	if m.err != nil {

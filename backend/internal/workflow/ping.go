@@ -64,7 +64,7 @@ type ApprovalClient interface {
 // 未接入时通知发给团队收件箱——这是显式降级，不是失败。主体目录只影响
 // 「发给谁」，不影响「发不发」。
 type SubjectResolver interface {
-	ResolveSubject(ctx context.Context, sourceSystem, externalID string) (anchorID string, found bool, err error)
+	ResolveSubject(ctx context.Context, sourceSystem, issuer, externalID string) (anchorID string, found bool, err error)
 }
 
 type Activities struct {
@@ -77,8 +77,23 @@ type Activities struct {
 	Artifact *artifact.Client
 	// Subjects 为 nil 表示未接入主体目录：通知发给团队收件箱，不做定向。
 	Subjects SubjectResolver
+	// SubjectIssuer 是 devmaster 自己验签用的 OIDC issuer。
+	// 主体目录的身份键是 (issuer, sub)——解析时必须带上登记时用的同一个 issuer,
+	// 否则查不到(不同 realm 的同名 sub 是两个人)。
+	SubjectIssuer string
 	Notifier Notifier
 	Logger   *slog.Logger
+}
+
+// subjectIssuerFor 返回某个外部系统 id 对应的 issuer。
+//
+// 只有 keycloak 来源有 issuer:approver 的用户 id 是它自己分配的,
+// 不属于任何 IdP 命名空间,传空。
+func (a *Activities) subjectIssuerFor(sourceSystem string) string {
+	if sourceSystem == subjectSourceKeycloak {
+		return a.SubjectIssuer
+	}
+	return ""
 }
 
 func (a *Activities) Ping(ctx context.Context) (PingResult, error) {
