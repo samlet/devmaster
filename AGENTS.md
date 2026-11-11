@@ -119,3 +119,62 @@ github.com/xiaofeiwu/subject-registry  => ../../../portals/subject-registry
 - 只跑单测会漏掉：唯一约束、RLS、CAS 冲突、JSON 字段名不匹配、Keycloak 配置。
 - 涉及写链路的改动，至少跑一次 `make up` + 浏览器操作 + 查库核对。
 - 报表类改动用 `make perf-baseline` 看 P95，别只看功能对不对。
+
+---
+
+## 租户与身份(必读)
+
+本仓参与 PLaaS 多租户体系。**先认清两件事不是一回事**:
+
+| | 人身份 | 租户身份 |
+|---|---|---|
+| 回答 | 这个外部 id 是**谁** | 这次请求属于**哪个租户** |
+| 权威源 | subject-registry(锚点)+ IdP | 本仓控制面成员关系 |
+| 作用域 | **跨租户全局** | 租户内 |
+
+**人身份不分租户**:同一个锚点可以同时是租户 A 的员工和租户 B 的顾问。
+给身份表加 `tenant_id` 会制造两份"同一个人",并让"跨租户存在"无法表达。
+
+## 本仓的租户键
+
+**单部署,无 SaaS 租户维度。**
+
+- 认证用 devmaster realm 的 JWT(`Auth.Issuer`)。
+- 人身份:验签后的 `sub` 去 subject-registry 查锚点,
+  **必须带与登记时相同的 issuer**(`SubjectIssuer = cfg.Auth.Issuer`)。
+- `recipientForApprover` 依次用 `approver` 与 `keycloak` 两个 source 查同一字符串——
+  这是两套命名空间,只有 keycloak 来源需要 issuer。
+- 无 RLS、无租户列:它是发布/版本管理服务,不是多租户业务域。
+
+## 红线
+
+1. **不要把租户 id 存进身份目录。** subject-registry 是身份目录,不是成员关系表。
+2. **不要用租户 id 构造人身份的键。** 人身份键只有 `(issuer, sub)` /
+   `(source_system, external_id)`;把 tenant 拼进去,同一个人在不同租户里会变成两个锚点。
+3. **不要把本地 id 冒充 OIDC sub。** 本地 id 用 `MANUAL` 登记且不带 issuer。
+4. **租户声明必须与成员关系交叉校验**,不能只信 claim,也不能只查成员表。
+5. **跨租户读取必须显式标注**,并在审计脚本的排除清单里登记理由。
+
+### 本仓特有的坑
+
+- `ResolveSubject` 是**按三元组** `(sourceSystem, issuer, externalID)` 解析。
+  少传 issuer 会解析不到(OIDC 别名),或错误命中(空 issuer 的存量行)。
+- 跨仓联调时:`keycloak` source 的别名由各接入方用自己的 issuer 登记,
+  devmaster 只能查到**与自己 issuer 相同**的那些。
+
+## 验证
+
+```bash
+# 跨仓租户隔离审计(直接查运行中的库)
+bash ~/apps/plaas/scripts/tenancy-audit.sh --only <本仓>
+```
+
+注意:本机连接用户是 superuser,**superuser 永远绕过 RLS**。
+要证明隔离真实生效,必须 `SET ROLE` 到 NOBYPASSRLS 角色(见
+`plaas/docs/03-local-env-prerequisites.md` §3)。
+
+## 详细文档
+
+- `~/apps/plaas/docs/04-identity-vs-tenancy.md` — 身份与租户的边界、各仓现状、红线
+- `~/apps/plaas/docs/01-tenancy-contract.md` — TenantKey 契约(多种形态)
+- `~/apps/plaas/docs/02-tenancy-maturity-matrix.md` — 各仓实测档位
