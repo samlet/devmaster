@@ -1,0 +1,7 @@
+{
+  "anchor_id": "5e9d1f2a-8c4b-4a7e-b6d3-2f1a9c8e7b55",
+  "source_system": "engagement",
+  "external_id": "worker-118",
+  "method": "HR_SYNC",
+  "idempotency_key": "engagement-worker-import-20261121-0118"
+}

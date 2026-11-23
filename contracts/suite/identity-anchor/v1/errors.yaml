@@ -1,0 +1,10 @@
+# 稳定错误码。resolve 的"未登记"不在此列：那是 found=false 的正常业务结果，不是错误。
+errors:
+  - code: ALREADY_EXISTS
+    description: 该外部 id 已指向另一个活跃锚点。冲突必须人工介入，禁止自动改绑——改了就是另一个人。
+  - code: INVALID_ARGUMENT
+    description: 参数缺失或非法，如 method=OIDC_SUB 而 issuer 为空。
+  - code: UNAUTHENTICATED
+    description: 服务身份缺失或 token 无效（SUBJECT_SERVICE_TOKEN 模式）。
+  - code: PERMISSION_DENIED
+    description: 服务身份无权执行该操作。

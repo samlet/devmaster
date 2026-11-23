@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ppm.local/contracts/suite/identity-anchor/v1/result.resolve.schema.json",
+  "title": "identity-anchor resolve result",
+  "description": "found=false 是正常业务结果：调用方据此降级（角色通知等），不得计入故障率。recipient_id 约定：\"user:<anchor.id>\"。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["found"],
+  "properties": {
+    "found": { "type": "boolean" },
+    "anchor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "status", "version"],
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "kind": { "enum": ["PERSON", "SERVICE", "GUEST"] },
+        "display_name": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "仅排障与人工核对用，不是权威姓名"
+        },
+        "status": {
+          "enum": ["ACTIVE", "DISABLED"],
+          "description": "DISABLED 仍可解析（历史事实不能消失），调用方应停止投递"
+        },
+        "version": { "type": "integer", "minimum": 1 },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["source_system", "external_id", "method"],
+            "properties": {
+              "source_system": { "type": "string", "pattern": "^[a-z][a-z0-9.-]{1,63}$" },
+              "external_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+              "method": { "enum": ["OIDC_SUB", "HR_SYNC", "MANUAL", "IMPORT"] },
+              "issuer": { "type": "string", "maxLength": 512 },
+              "verified_at": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

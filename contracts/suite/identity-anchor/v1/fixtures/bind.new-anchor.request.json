@@ -1,0 +1,9 @@
+{
+  "kind": "PERSON",
+  "display_name": "首登自动建档",
+  "source_system": "keycloak",
+  "external_id": "9f31c7a2-55e1-4c88-b2a0-3d8f6e1a9c44",
+  "method": "OIDC_SUB",
+  "idempotency_key": "talents-login-20261120-9f31c7a2",
+  "issuer": "http://127.0.0.1:8184/realms/foundry"
+}

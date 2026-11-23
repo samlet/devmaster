@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ppm.local/contracts/suite/identity-anchor/v1/request.resolve.schema.json",
+  "title": "identity-anchor resolve request",
+  "description": "解析外部 id 到锚点。未登记返回 found=false（不是错误）——调用方必须自行降级，不猜主体。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["source_system", "external_id"],
+  "properties": {
+    "source_system": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9.-]{1,63}$",
+      "description": "系统标识：keycloak / devmaster / approver / ppm / artifact / humanres / workforce / engagement / talents"
+    },
+    "external_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "该系统内部稳定 id（Keycloak sub、devmaster author uuid、workforce employee 编号）"
+    },
+    "issuer": {
+      "type": "string",
+      "maxLength": 512,
+      "description": "参与解析键：与 Bind 时写的值必须一致，否则解析不到（不同 realm 的同一 sub 是两个人）。非 OIDC 来源留空"
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "found": true,
+  "anchor": {
+    "id": "5e9d1f2a-8c4b-4a7e-b6d3-2f1a9c8e7b55",
+    "kind": "PERSON",
+    "display_name": "仅排障显示名",
+    "status": "ACTIVE",
+    "version": 3,
+    "aliases": [
+      {
+        "source_system": "keycloak",
+        "external_id": "9f31c7a2-55e1-4c88-b2a0-3d8f6e1a9c44",
+        "method": "OIDC_SUB",
+        "issuer": "http://127.0.0.1:8184/realms/foundry",
+        "verified_at": "2026-11-20T08:30:00Z"
+      },
+      {
+        "source_system": "talents",
+        "external_id": "person-8842",
+        "method": "HR_SYNC"
+      }
+    ]
+  }
+}

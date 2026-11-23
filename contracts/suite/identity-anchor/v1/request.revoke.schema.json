@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ppm.local/contracts/suite/identity-anchor/v1/request.revoke.schema.json",
+  "title": "identity-anchor revoke request",
+  "description": "撤销一条别名。别名不可改只能撤销；锚点与其他别名保留（历史事实不能消失）。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["source_system", "external_id", "reason"],
+  "properties": {
+    "source_system": { "type": "string", "pattern": "^[a-z][a-z0-9.-]{1,63}$" },
+    "external_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "reason": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "issuer": { "type": "string", "maxLength": 512, "description": "与 Bind 时一致才能定位那一条别名" }
+  }
+}

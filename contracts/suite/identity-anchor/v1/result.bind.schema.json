@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ppm.local/contracts/suite/identity-anchor/v1/result.bind.schema.json",
+  "title": "identity-anchor bind result",
+  "description": "replayed=true 表示同幂等键回放，原响应重放，不产生新绑定。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["anchor", "replayed"],
+  "properties": {
+    "anchor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "status", "version"],
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "kind": { "enum": ["PERSON", "SERVICE", "GUEST"] },
+        "display_name": { "type": "string", "maxLength": 200 },
+        "status": { "enum": ["ACTIVE", "DISABLED"] },
+        "version": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "replayed": { "type": "boolean" }
+  }
+}

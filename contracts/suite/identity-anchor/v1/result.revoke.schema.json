@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ppm.local/contracts/suite/identity-anchor/v1/result.revoke.schema.json",
+  "title": "identity-anchor revoke result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["revoked"],
+  "properties": {
+    "revoked": { "type": "boolean" }
+  }
+}
