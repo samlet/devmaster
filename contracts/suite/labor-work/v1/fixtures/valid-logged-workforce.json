@@ -1,0 +1,17 @@
+{
+  "event_id": "7a1c0d2e-3b40-5e20-a1c9-4f7a5b1c9e03",
+  "schema_version": 1,
+  "source_node": "workforce",
+  "company_ref": "ACME",
+  "aggregate_id": "9d3a5b71-2e84-4c6d-a1f9-6b2c4e8d0a63",
+  "aggregate_version": 1,
+  "occurred_at": "2026-11-21T09:05:00Z",
+  "event_type": "labor.work.logged.v1",
+  "payload": {
+    "work_record_ref": "te_55231",
+    "person_ref": "emp-1042",
+    "minutes": 480,
+    "work_date": "2026-11-21",
+    "project_code": "ETO-2026-001"
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ppm.local/contracts/suite/labor-work/v1/envelope.schema.json",
+  "title": "套件公开事件信封 v1 · labor-work（多生产者）",
+  "description": "labor.work.* 公开事件的公共外壳。与 C-A 单生产者信封不同：source_node 为四生产者枚举。载荷红线：不带金额（费率折算在 PPM）、不带姓名（person_ref 是 id）。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "schema_version",
+    "source_node",
+    "company_ref",
+    "aggregate_id",
+    "aggregate_version",
+    "occurred_at",
+    "event_type",
+    "payload"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "生产者确定性派生：UUIDv5(<PRODUCER_NAMESPACE>, \"labor.work.logged:\" + work_record_ref)（reversed 同理）。消费端按它幂等，重投不重复生效"
+    },
+    "schema_version": {
+      "const": 1,
+      "description": "契约版本；破坏性变更 +1"
+    },
+    "source_node": {
+      "enum": ["devmaster", "engagement", "talents", "workforce"],
+      "description": "生产者节点标识；消费端以此区分 person_ref / work_record_ref 的命名空间"
+    },
+    "company_ref": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "生产者组织引用（code 形态）。组织身份经 C-B humanres 组织投影解析，不假设可转 uuid（docs/01 TenantKey 纪律）"
+    },
+    "aggregate_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "工时/红冲记录本身的聚合 id，由生产者指派（本地 id 非 uuid 时新生成）；记录不可变"
+    },
+    "aggregate_version": {
+      "const": 1,
+      "description": "工时记录不可变：登记即终态，更正走 labor.work.reversed + 新 logged，版本恒为 1"
+    },
+    "occurred_at": { "type": "string", "format": "date-time" },
+    "effective_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "可选：补录历史工时携带实际干活时间；缺省等于 occurred_at"
+    },
+    "event_type": {
+      "enum": ["labor.work.logged.v1", "labor.work.reversed.v1"],
+      "description": "同时是 NATS subject（LABOR_EVENTS 流，labor.>）"
+    },
+    "traceparent": { "type": "string", "maxLength": 128 },
+    "payload": { "type": "object" }
+  }
+}

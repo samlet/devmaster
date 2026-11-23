@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ppm.local/contracts/suite/labor-work/v1/payloads/labor.work.logged.v1.schema.json",
+  "title": "labor.work.logged.v1 payload",
+  "description": "用工劳务发生（devmaster / engagement / talents / workforce → PPM，套件方案 docs/18 §4.3）。金额纪律：事件里永远没有金额，PPM 按 labor_rates（organization × grade_code × 生效期间）折算；缺职级/缺费率/原单未到时暂存 DEFERRED，不按 0 计。红线：不含姓名/联系方式，person_ref 是生产者本地 id。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["work_record_ref", "person_ref", "minutes", "work_date"],
+  "properties": {
+    "work_record_ref": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "生产者本地工时记录 id（devmaster 为 uuid，其余为各自编号）；PPM 侧作 actual_costs.source_event_id 反查与幂等"
+    },
+    "person_ref": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "生产者本地人员 id（devmaster author / engagement worker / talents person / workforce employee）；命名空间由信封 source_node 区分"
+    },
+    "person_anchor_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "可选：subject-registry 锚点（C-G 落地后生产者填写）；缺省时 PPM 按 (source_node, person_ref) 关联"
+    },
+    "grade_code": {
+      "type": "string",
+      "maxLength": 32,
+      "description": "可选：职级，PPM 费率表键；缺省时若该来源要求职级则暂存 LABOR_RATE_MISSING"
+    },
+    "minutes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1440,
+      "description": "当天该记录工时分钟数；单条不超过一天，跨天拆多条（与 dev.v1 既有纪律一致）"
+    },
+    "work_date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "description": "干活的那一天，也是成本发生日"
+    },
+    "project_code": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "可空：PPM 交付项目编码（C-A 读模型的 project_code）；缺省时 PPM 跳过不入项目成本（内部杂活纪律）"
+    },
+    "wbs_code": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "可空：WBS 编码，成本归集维度"
+    }
+  }
+}

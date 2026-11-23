@@ -1,0 +1,19 @@
+{
+  "event_id": "7a1c0d2e-3b40-5e20-a1c9-4f7a5b1c9e02",
+  "schema_version": 1,
+  "source_node": "engagement",
+  "company_ref": "ACME",
+  "aggregate_id": "2c8d4e51-7f19-4a3b-9d62-5b0e8c1a3f77",
+  "aggregate_version": 1,
+  "occurred_at": "2026-11-21T15:30:00Z",
+  "event_type": "labor.work.logged.v1",
+  "payload": {
+    "work_record_ref": "wr-20261121-0093",
+    "person_ref": "worker-118",
+    "person_anchor_id": "5e9d1f2a-8c4b-4a7e-b6d3-2f1a9c8e7b55",
+    "minutes": 450,
+    "work_date": "2026-11-21",
+    "project_code": "ETO-2026-001",
+    "wbs_code": "WBS-1.2"
+  }
+}

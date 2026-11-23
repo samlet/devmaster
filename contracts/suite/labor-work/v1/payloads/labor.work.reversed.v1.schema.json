@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ppm.local/contracts/suite/labor-work/v1/payloads/labor.work.reversed.v1.schema.json",
+  "title": "labor.work.reversed.v1 payload",
+  "description": "用工劳务红冲（更正）。净额为零纪律：PPM 取原成本的相反数，不按当前费率重算——否则费率调整后冲不净。缺反转目标时暂存 LABOR_REVERSAL_TARGET_MISSING，不按 0 计。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["work_record_ref", "reversal_of", "minutes"],
+  "properties": {
+    "work_record_ref": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "红冲记录自身的 id（不是原工时 id）"
+    },
+    "reversal_of": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "被红冲原工时的 work_record_ref；PPM 用它定位原成本（actual_costs.source_event_id）"
+    },
+    "minutes": {
+      "type": "integer",
+      "minimum": -1440,
+      "maximum": -1,
+      "description": "必须为负；绝对值不超过一天"
+    },
+    "project_code": { "type": "string", "maxLength": 64, "description": "可选：上下文透传，PPM 以 reversal_of 定位为准" },
+    "wbs_code": { "type": "string", "maxLength": 64, "description": "可选：上下文透传" },
+    "person_ref": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "可选：红冲操作人（生产者本地 id）"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "event_id": "7a1c0d2e-3b40-5e20-a1c9-4f7a5b1c9e05",
+  "schema_version": 1,
+  "source_node": "devmaster",
+  "company_ref": "ACME",
+  "aggregate_id": "c5d8e2a9-4b71-4c3f-a6d2-9e0f3a5c8b12",
+  "aggregate_version": 1,
+  "occurred_at": "2026-11-22T10:00:00Z",
+  "event_type": "labor.work.reversed.v1",
+  "payload": {
+    "work_record_ref": "c5d8e2a9-4b71-4c3f-a6d2-9e0f3a5c8b12",
+    "reversal_of": "8f2b9c11-62d4-4e8a-b3f0-1d5e7a9c2b41",
+    "minutes": -480,
+    "project_code": "ETO-2026-001",
+    "wbs_code": "WBS-1.2",
+    "person_ref": "a91f6d33-0c2b-4d55-9e71-4c8a2f6d1e20"
+  }
+}

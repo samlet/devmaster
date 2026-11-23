@@ -1,0 +1,17 @@
+{
+  "event_id": "7a1c0d2e-3b40-5e20-a1c9-4f7a5b1c9e04",
+  "schema_version": 1,
+  "source_node": "devmaster",
+  "company_ref": "ACME",
+  "aggregate_id": "4b7e9c25-1a63-4f8b-92d4-8c0a6e3b5d71",
+  "aggregate_version": 1,
+  "occurred_at": "2026-11-21T17:45:00Z",
+  "event_type": "labor.work.logged.v1",
+  "payload": {
+    "work_record_ref": "4b7e9c25-1a63-4f8b-92d4-8c0a6e3b5d71",
+    "person_ref": "a91f6d33-0c2b-4d55-9e71-4c8a2f6d1e20",
+    "grade_code": "P5",
+    "minutes": 60,
+    "work_date": "2026-11-21"
+  }
+}
