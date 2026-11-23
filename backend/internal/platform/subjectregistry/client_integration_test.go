@@ -41,7 +41,7 @@ func TestResolveAgainstRealRegistry(t *testing.T) {
 	ctx := context.Background()
 
 	// 未登记的 id：必须是 found=false + err=nil。
-	if anchorID, found, err := client.ResolveSubject(ctx, "keycloak", "never-bound-"+uuid.NewString()); err != nil {
+	if anchorID, found, err := client.ResolveSubject(ctx, "keycloak", "", "never-bound-"+uuid.NewString()); err != nil {
 		t.Fatalf("missing alias must not error: %v", err)
 	} else if found || anchorID != "" {
 		t.Fatalf("missing alias resolved: anchor=%q found=%v", anchorID, found)
@@ -50,7 +50,7 @@ func TestResolveAgainstRealRegistry(t *testing.T) {
 	// 登记一条，再解析。
 	externalID := "devmaster-it-" + uuid.NewString()
 	anchorID := bindViaRegistry(t, address, token, externalID)
-	resolved, found, err := client.ResolveSubject(ctx, "keycloak", externalID)
+	resolved, found, err := client.ResolveSubject(ctx, "keycloak", "", externalID)
 	if err != nil {
 		t.Fatalf("resolve: %v", err)
 	}

@@ -3,12 +3,14 @@ package application
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/apperr"
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/outbox"
+	"github.com/xiaofeiwu/devmaster/backend/internal/suite"
 	"github.com/xiaofeiwu/devmaster/backend/internal/worklog/domain"
 )
 
@@ -58,10 +60,19 @@ type LogCommand struct {
 type Service struct {
 	repo     Repository
 	producer string
+	// suiteCompanyRef 是 C-C 劳务双发的组织 code（PPM labor_company_org
+	// 显式登记的映射键）。空 = 不双发（dev.v1 单发，兼容未接套件的部署）。
+	suiteCompanyRef string
 }
 
 func NewService(repo Repository) *Service {
-	return &Service{repo: repo, producer: "devmaster-server"}
+	return &Service{repo: repo, producer: "devmaster-server", suiteCompanyRef: "C001"}
+}
+
+// WithSuiteCompanyRef 配置套件劳务双发的 company_ref；空串关闭双发。
+func (s *Service) WithSuiteCompanyRef(ref string) *Service {
+	s.suiteCompanyRef = strings.TrimSpace(ref)
+	return s
 }
 
 func (s *Service) Log(ctx context.Context, actor Actor, cmd LogCommand) (domain.WorkLog, error) {
@@ -117,7 +128,23 @@ func (s *Service) Log(ctx context.Context, actor Actor, cmd LogCommand) (domain.
 	if err != nil {
 		return domain.WorkLog{}, err
 	}
-	return s.repo.Insert(ctx, log, []outbox.Event{event})
+	events := []outbox.Event{event}
+	// C-C 套件劳务双发：同一业务事实发 labor.work.logged.v1（dev.v1 退役前
+	// 并存；同一 work_record_ref 空间，PPM 按 source_system 分源天然不双计）。
+	laborEvent, err := suite.LoggedEvent(suite.WorkLoggedInput{
+		WorkLogID:   log.ID,
+		PersonRef:   log.AuthorID,
+		Minutes:     log.Minutes,
+		WorkDate:    log.WorkDate,
+		ProjectCode: deref(log.ProjectCode),
+		WBSCode:     deref(log.WBSCode),
+		GradeCode:   deref(log.GradeCode),
+	}, s.suiteCompanyRef, time.Now().UTC())
+	if err != nil {
+		return domain.WorkLog{}, err
+	}
+	events = append(events, laborEvent)
+	return s.repo.Insert(ctx, log, events)
 }
 
 func (s *Service) Get(ctx context.Context, actor Actor, id uuid.UUID) (domain.WorkLog, error) {
@@ -170,7 +197,21 @@ func (s *Service) Reverse(ctx context.Context, actor Actor, workLogID uuid.UUID,
 	if err != nil {
 		return domain.WorkLog{}, err
 	}
-	return s.repo.Insert(ctx, reversal, []outbox.Event{event})
+	events := []outbox.Event{event}
+	// C-C 红冲双发：labor.work.reversed.v1（minutes 恒负，reversal_of 钉原单）。
+	laborEvent, err := suite.ReversedEvent(suite.WorkReversedInput{
+		WorkLogID:   reversal.ID,
+		ReversalOf:  workLogID,
+		PersonRef:   reversal.AuthorID,
+		Minutes:     reversal.Minutes,
+		ProjectCode: deref(reversal.ProjectCode),
+		WBSCode:     deref(reversal.WBSCode),
+	}, s.suiteCompanyRef, time.Now().UTC())
+	if err != nil {
+		return domain.WorkLog{}, err
+	}
+	events = append(events, laborEvent)
+	return s.repo.Insert(ctx, reversal, events)
 }
 
 func deref(value *string) string {

@@ -82,7 +82,8 @@ func run() error {
 	sprintService := sprintapplication.NewService(sprintpostgres.NewRepository(db))
 	boardService := boardapplication.NewService(workItemService, sprintService)
 	versionService := versionapplication.NewService(versionpostgres.NewRepository(db))
-	workLogService := worklogapplication.NewService(worklogpostgres.NewRepository(db))
+	workLogService := worklogapplication.NewService(worklogpostgres.NewRepository(db)).
+		WithSuiteCompanyRef(cfg.Suite.CompanyRef)
 	reportService := reportapplication.NewService(reportpostgres.NewRepository(db))
 	giteaService := giteaapplication.NewService(giteapostgres.NewRepository(db))
 	giteaOrg, err := uuid.Parse(cfg.Gitea.OrganizationID)

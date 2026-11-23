@@ -54,9 +54,19 @@ func run() error {
 	}
 	defer client.Close()
 
+	// 套件劳务双发：labor.> 走独立的 LABOR_EVENTS 只读客户端，按前缀分流。
+	suiteClient, err := jetstream.Connect(startupCtx, cfg.Suite.NATS)
+	if err != nil {
+		return fmt.Errorf("suite labor stream: %w", err)
+	}
+	defer suiteClient.Close()
+	publisher := jetstream.NewRouter(client, suiteClient)
+
 	metrics := observability.NewMetrics()
-	dispatcher := outbox.NewDispatcher(db, outbox.NewRepository(), client, metrics, logger, cfg.Outbox)
-	logger.Info("relay started", slog.String("stream", cfg.NATS.Stream))
+	dispatcher := outbox.NewDispatcher(db, outbox.NewRepository(), publisher, metrics, logger, cfg.Outbox)
+	logger.Info("relay started",
+		slog.String("stream", cfg.NATS.Stream),
+		slog.String("suite_stream", cfg.Suite.NATS.Stream))
 	if err := dispatcher.Run(ctx); err != nil && ctx.Err() == nil {
 		return err
 	}

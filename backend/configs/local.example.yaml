@@ -45,6 +45,18 @@ nats:
   # 流由 devmaster 自己拥有：relay 会在缺失时创建。
   read_only: false
 
+# 套件契约生产（当前 = C-C 劳务双发，docs/18 §4.3）。
+suite:
+  # labor 信封的组织 code：PPM labor_company_org 显式登记的映射键
+  # （本地 C001 对齐 PPM 种子映射；空 = 关闭双发只发 dev.v1）。
+  company_ref: C001
+  nats:
+    url: nats://127.0.0.1:4222
+    stream: LABOR_EVENTS
+    subject_prefix: labor
+    # 套件流归 PPM 消费方/平台持有：relay 只校验存在，缺失即启动失败。
+    read_only: true
+
 temporal:
   host_port: 127.0.0.1:7233
   namespace: devmaster

@@ -4,6 +4,7 @@ package jetstream
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/nats-io/nats.go"
@@ -16,6 +17,7 @@ type Client struct {
 	conn   *nats.Conn
 	js     jetstream.JetStream
 	stream string
+	prefix string
 }
 
 // Connect 连接 NATS 并确认流存在。
@@ -56,7 +58,16 @@ func Connect(ctx context.Context, cfg config.NATSConfig) (*Client, error) {
 			return nil, fmt.Errorf("create stream %s: %w", cfg.Stream, createErr)
 		}
 	}
-	return &Client{conn: conn, js: js, stream: cfg.Stream}, nil
+	return &Client{conn: conn, js: js, stream: cfg.Stream, prefix: cfg.SubjectPrefix}, nil
+}
+
+// Matches 判断 subject 是否落在本客户端绑定的流前缀内。
+func (c *Client) Matches(subject string) bool {
+	prefix := strings.TrimSpace(c.prefix)
+	if prefix == "" {
+		return false
+	}
+	return subject == prefix || strings.HasPrefix(subject, prefix+".")
 }
 
 func (c *Client) Publish(ctx context.Context, subject string, data []byte, headers map[string]string) error {

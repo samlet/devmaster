@@ -36,6 +36,8 @@ type Config struct {
 	Artifact     ArtifactConfig        `yaml:"artifact"`
 	Subjects     SubjectRegistryConfig `yaml:"subject_registry"`
 	Integrations IntegrationConfig     `yaml:"integrations"`
+	// Suite 是套件（suite/）契约生产配置（当前 = C-C 劳务双发）。
+	Suite SuiteConfig `yaml:"suite"`
 }
 
 type ServerConfig struct {
@@ -79,6 +81,15 @@ type NATSConfig struct {
 	SubjectPrefix string `yaml:"subject_prefix"`
 	// ReadOnly 表示流不归本服务管（只校验存在，不改写配置）。
 	ReadOnly bool `yaml:"read_only"`
+}
+
+// SuiteConfig 是套件契约生产配置。当前只有 C-C 劳务双发：
+//   - CompanyRef：labor 信封的组织 code（PPM labor_company_org 显式登记的
+//     映射键；devmaster 没有组织 code 主数据，归部署配置）；
+//   - NATS：labor.> 双流（LABOR_EVENTS 归平台/PPM 消费方持有，本仓只读校验）。
+type SuiteConfig struct {
+	CompanyRef string     `yaml:"company_ref"`
+	NATS       NATSConfig `yaml:"nats"`
 }
 
 type TemporalConfig struct {
@@ -198,6 +209,16 @@ func Default() Config {
 			SubjectPrefix: "dev",
 			ReadOnly:      true,
 		},
+		Suite: SuiteConfig{
+			// 本地默认对齐 PPM labor_company_org 的种子映射（C001 → 演示组织）。
+			CompanyRef: "C001",
+			NATS: NATSConfig{
+				URL:           "nats://127.0.0.1:4222",
+				Stream:        "LABOR_EVENTS",
+				SubjectPrefix: "labor",
+				ReadOnly:      true,
+			},
+		},
 		Temporal: TemporalConfig{
 			HostPort:  "127.0.0.1:7233",
 			Namespace: "devmaster",
@@ -282,6 +303,9 @@ func applyEnv(cfg *Config) {
 	setString(&cfg.Database.Password, "DEVMASTER_DATABASE_PASSWORD")
 	setString(&cfg.NATS.URL, "DEVMASTER_NATS_URL")
 	setString(&cfg.NATS.Stream, "DEVMASTER_NATS_STREAM")
+	setString(&cfg.Suite.CompanyRef, "DEVMASTER_SUITE_COMPANY_REF")
+	setString(&cfg.Suite.NATS.URL, "DEVMASTER_SUITE_NATS_URL")
+	setString(&cfg.Suite.NATS.Stream, "DEVMASTER_SUITE_NATS_STREAM")
 	setString(&cfg.Temporal.HostPort, "DEVMASTER_TEMPORAL_HOSTPORT")
 	setString(&cfg.Temporal.Namespace, "DEVMASTER_TEMPORAL_NAMESPACE")
 	setString(&cfg.Approver.BaseURL, "DEVMASTER_APPROVER_BASE_URL")

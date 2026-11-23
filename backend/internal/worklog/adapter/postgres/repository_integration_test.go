@@ -1,6 +1,7 @@
 package postgres_test
 
 import (
+	"strings"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -93,6 +94,48 @@ func TestWorkLogAppendOnlyAndReversal(t *testing.T) {
 	}
 	if envelope.Payload["minutes"].(float64) != 90 || envelope.Payload["product_code"] != "HOSP" {
 		t.Fatalf("E7 内容不对：%s", string(payload))
+	}
+
+	// C-C 双发：同一事务必须同时落 labor.work.logged.v1（套件词汇）。
+	var laborRaw []byte
+	var laborHeaders []byte
+	if err := db.SQL.QueryRow(
+		`SELECT payload, headers FROM outbox_events WHERE subject = 'labor.work.logged.v1'`).Scan(&laborRaw, &laborHeaders); err != nil {
+		t.Fatalf("读 labor outbox 失败：%v", err)
+	}
+	var laborEnvelope struct {
+		EventID       string         `json:"event_id"`
+		SchemaVersion int            `json:"schema_version"`
+		SourceNode    string         `json:"source_node"`
+		CompanyRef    string         `json:"company_ref"`
+		EventType     string         `json:"event_type"`
+		Payload       map[string]any `json:"payload"`
+	}
+	if err := json.Unmarshal(laborRaw, &laborEnvelope); err != nil {
+		t.Fatalf("解析 labor 信封失败：%v", err)
+	}
+	if laborEnvelope.SchemaVersion != 1 || laborEnvelope.SourceNode != "devmaster" ||
+		laborEnvelope.CompanyRef != "C001" || laborEnvelope.EventType != "labor.work.logged.v1" {
+		t.Fatalf("labor 信封头不对：%s", string(laborRaw))
+	}
+	if laborEnvelope.Payload["work_record_ref"] != envelope.Payload["work_log_id"] {
+		t.Fatalf("labor work_record_ref 应与 work_log_id 同空间：%s", string(laborRaw))
+	}
+	if laborEnvelope.Payload["minutes"].(float64) != 90 || laborEnvelope.Payload["grade_code"] != "P5" {
+		t.Fatalf("labor 载荷不对：%s", string(laborRaw))
+	}
+	var headers map[string]string
+	if err := json.Unmarshal(laborHeaders, &headers); err != nil {
+		t.Fatalf("解析 headers 失败：%v", err)
+	}
+	if headers["Nats-Msg-Id"] != laborEnvelope.EventID {
+		t.Fatalf("Nats-Msg-Id 应等于 event_id（去重窗幂等）：%v", headers)
+	}
+	// 金额纪律：labor 载荷全文不得出现金额形态字段。
+	for _, word := range []string{"amount", "cost", "price", "rate\""} {
+		if strings.Contains(strings.ToLower(string(laborRaw)), word) {
+			t.Fatalf("labor 载荷出现金额形态字段 %q：%s", word, string(laborRaw))
+		}
 	}
 
 	// 分次冲正：先冲 30，净额 60。
