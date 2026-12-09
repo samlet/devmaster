@@ -45,10 +45,12 @@ func NewExporter(control *Store, runtime *database.DB, dir string) *Exporter {
 }
 
 type ExportResult struct {
-	ID        uuid.UUID
-	Digest    string
-	Counts    map[string]int
-	ExpiresAt time.Time
+	ID          uuid.UUID
+	Digest      string
+	Counts      map[string]int
+	GeneratedAt time.Time
+	Bytes       int
+	ExpiresAt   time.Time
 }
 
 // ListMembers 返回组织全部成员（含 SUSPENDED），供导出与控制面展示。
@@ -148,7 +150,7 @@ func (e *Exporter) Export(ctx context.Context, ref string) (ExportResult, error)
 	}
 	return ExportResult{
 		ID: id, Digest: "sha256:" + hex.EncodeToString(digest[:]),
-		Counts: counts, ExpiresAt: expiresAt,
+		Counts: counts, GeneratedAt: time.Now().UTC(), Bytes: len(body), ExpiresAt: expiresAt,
 	}, nil
 }
 

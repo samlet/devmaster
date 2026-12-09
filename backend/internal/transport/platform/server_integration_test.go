@@ -68,11 +68,11 @@ func TestProvisionLifecycleIdempotency(t *testing.T) {
 		t.Fatalf("same key different body status=%d", recorder.Code)
 	}
 
-	recorder, payload = do(t, handler, http.MethodPost, "/platform/v1/tenants/"+orgRef+"/deactivate", "")
+	recorder, payload = do(t, handler, http.MethodPost, "/platform/v1/tenants/"+orgRef+"/suspend", "")
 	if recorder.Code != http.StatusOK || payload["status"] != tenant.StatusSuspended || payload["changed"] != true {
-		t.Fatalf("deactivate status=%d payload=%v", recorder.Code, payload)
+		t.Fatalf("suspend status=%d payload=%v", recorder.Code, payload)
 	}
-	recorder, payload = do(t, handler, http.MethodPost, "/platform/v1/tenants/"+orgRef+"/deactivate", "")
+	recorder, payload = do(t, handler, http.MethodPost, "/platform/v1/tenants/"+orgRef+"/suspend", "")
 	if recorder.Code != http.StatusOK || payload["changed"] != false {
 		t.Fatalf("repeat deactivate status=%d payload=%v", recorder.Code, payload)
 	}
@@ -87,7 +87,8 @@ func TestProvisionLifecycleIdempotency(t *testing.T) {
 	}
 
 	recorder, payload = do(t, handler, http.MethodPost, "/platform/v1/tenants/"+orgRef+"/export", "")
-	if recorder.Code != http.StatusOK || payload["exportRef"] == "" || payload["digest"] == "" {
+	if recorder.Code != http.StatusOK || payload["exportRef"] == "" || payload["digest"] == "" ||
+		payload["generatedAt"] == "" || payload["bytes"] == float64(0) {
 		t.Fatalf("export status=%d payload=%v", recorder.Code, payload)
 	}
 	exportRef := payload["exportRef"].(string)

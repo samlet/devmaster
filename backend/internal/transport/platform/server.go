@@ -42,6 +42,7 @@ func (s *Server) Handler() http.Handler {
 	})
 	mux.HandleFunc("POST /platform/v1/tenants", s.handleProvision)
 	mux.HandleFunc("POST /platform/v1/tenants/{ref}/deactivate", s.handleDeactivate)
+	mux.HandleFunc("POST /platform/v1/tenants/{ref}/suspend", s.handleDeactivate)
 	mux.HandleFunc("POST /platform/v1/tenants/{ref}/resume", s.handleResume)
 	mux.HandleFunc("POST /platform/v1/tenants/{ref}/export", s.handleExport)
 	mux.HandleFunc("GET /platform/v1/exports/{ref}", s.handleRedeemExport)
@@ -101,6 +102,9 @@ func (s *Server) handleProvision(w http.ResponseWriter, r *http.Request) {
 	payload.TenantRef = strings.TrimSpace(payload.TenantRef)
 	payload.ProvisionKey = strings.TrimSpace(payload.ProvisionKey)
 	payload.Code = strings.ToLower(strings.TrimSpace(payload.Code))
+	if payload.Code == "" {
+		payload.Code = deriveCode(payload.TenantRef)
+	}
 	if payload.DisplayName == "" {
 		payload.DisplayName = payload.Code
 	}
@@ -130,13 +134,18 @@ func (s *Server) handleProvision(w http.ResponseWriter, r *http.Request) {
 	if result.Created {
 		status = http.StatusCreated
 	}
-	writeJSON(w, status, map[string]any{
+	response := map[string]any{
 		"organizationRef": result.Organization.Ref(),
 		"code":            result.Organization.Code,
 		"status":          result.Organization.Status,
 		"tenantRef":       result.TenantRef,
 		"created":         result.Created,
-	})
+	}
+	if result.Created {
+		// 契约：凭据引用只在首次开户响应里出现；重放只回组织引用。
+		response["credentialRef"] = "devmaster:tenant:" + result.Organization.ID.String()
+	}
+	writeJSON(w, status, response)
 }
 
 func (s *Server) handleDeactivate(w http.ResponseWriter, r *http.Request) {
@@ -158,10 +167,12 @@ func (s *Server) handleExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"exportRef": result.ID.String(),
-		"digest":    result.Digest,
-		"counts":    result.Counts,
-		"expiresAt": result.ExpiresAt,
+		"exportRef":   result.ID.String(),
+		"digest":      result.Digest,
+		"counts":      result.Counts,
+		"generatedAt": result.GeneratedAt,
+		"bytes":       result.Bytes,
+		"expiresAt":   result.ExpiresAt,
 	})
 }
 
@@ -228,6 +239,25 @@ func (s *Server) writeError(w http.ResponseWriter, err error) {
 		}
 		http.Error(w, "internal error", http.StatusInternalServerError)
 	}
+}
+
+// deriveCode 把 Cloud Pivot 的 tenantRef 变成合法的 code：
+// tenant_<uuid> → tenant-<uuid>。Cloud Pivot 的最小开户契约不带 code。
+func deriveCode(tenantRef string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(strings.TrimSpace(tenantRef)) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9', r == '-':
+			b.WriteRune(r)
+		default:
+			b.WriteByte('-')
+		}
+	}
+	code := strings.Trim(b.String(), "-")
+	if len(code) > 63 {
+		code = code[:63]
+	}
+	return code
 }
 
 func actor(r *http.Request) string {

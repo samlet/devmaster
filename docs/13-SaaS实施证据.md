@@ -56,6 +56,22 @@ make saas-acceptance   # 需 platform/owner/runtime 环境变量
 - outbox/inbox：app 无 GUC 0 行；relay 可跨租户读 outbox；app UPDATE outbox 42501；relay 读 inbox 42501。
 - server 以 runtime+control 双 DSN 启动；relay 以 relay 角色启动；平台 listener 健康检查通过。
 
+### 2.1 Cloud Pivot 客户端真实联验
+
+用 Cloud Pivot 仓 `internal/sharedtenant.Client` 直连 devmaster 平台面（自签 TLS）跑通：
+
+```text
+provision（真实 Cloud Pivot 客户端）→ 重放 Replayed=true 同 org
+→ suspend /suspend → resume /resume
+→ export 返回 counts + generatedAt + digest/bytes
+```
+
+为兼容 Cloud Pivot 最小契约，devmaster 平台面补了：
+- 请求无 `code` 时从 `tenantRef` 派生（`tenant_<uuid>` → `tenant-<uuid>`）；
+- `/platform/v1/tenants/{ref}/suspend` 作为 deactivate 别名；
+- `credentialRef` 只在首次开户响应出现，重放不带（Cloud Pivot 据此判定 Replayed）；
+- export 响应补 `generatedAt` / `bytes`。
+
 ## 3. 尚未完成的动作（需要外部环境/决策）
 
 | 项 | 需要谁 | 说明 |
