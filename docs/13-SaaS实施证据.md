@@ -74,6 +74,22 @@ provision（真实 Cloud Pivot 客户端）→ 重放 Replayed=true 同 org
 - `credentialRef` 只在首次开户响应出现，重放不带（Cloud Pivot 据此判定 Replayed）；
 - export 响应补 `generatedAt` / `bytes`。
 
+### 2.2 Cloud Pivot 登记结果（本地 `cloud_pivot_dev_joint`）
+
+在 Cloud Pivot 仓实际执行了登记链：
+
+```text
+product-registration: devmaster → d0000000-0000-4000-8000-000000000001
+product-app-spec:     devmaster → a0000000-0000-4000-8000-0000000000d1
+catalog:              pool c...001 / plan c...002 / SHARED_TENANT profile c...003
+shared-adapter-release: e0000000-0000-4000-8000-000000000001
+shared-runtime target:  64bbe14a-45e2-486f-a6e0-ba306ecb80b5
+                        base_url=https://127.0.0.1:8293 max_tenants=10
+```
+
+`product_adapter_releases` 的 contract=`chamber-shared-tenant/v1`、isolation 含 `SHARED_TENANT`；
+`shared_runtime_targets` 已按 `verifySharedAdapter` 的目录/档位/产品码三方校验通过。
+
 ## 3. 尚未完成的动作（需要外部环境/决策）
 
 | 项 | 需要谁 | 说明 |
