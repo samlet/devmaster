@@ -8,7 +8,7 @@
   - **P1 已完成**：`0010_tenancy_control.sql`（organizations / organization_members / external_refs / repos）；auth 双 issuer + 本地成员校验；Web session 带组织、组织选择/切换；BFF 签名覆盖 method/path/query/body/organization；所有 `/api/*` 读面也签名。
   - **P2 已完成**：四角色/四 DSN、复合外键、`product_counters`/outbox/inbox 纳入 RLS、schema CREATE 收权、启动角色+策略校验；gRPC 写方法与 HTTP 写端点对 SUSPENDED/ARCHIVED 返回只读拒绝。
   - **P3 已完成**：`0013_platform_tenant.sql`；`/platform/v1/tenants` 开户幂等、deactivate/resume、审计；`/export` 生成版本化导包、`GET /exports/{ref}` 一次性核销、`/usage` 席位；平台面独立 listener + 静态 Bearer。
-  - **P4 进行中**：Gitea webhook 已按 `organization_repos` 找租户、secret_ref 从环境解析，未知 repo 404；PPM `company_ref`、approver `tenant_id`、artifact `owner org` 已按 `organization_external_refs` 逐组织解析（开户可带 `companyRef` / `approverTenantId` / `artifactOrgId`，缺失时对应链路 fail-closed）；notify 的 intent 已加 `tenant_ref`（与接入方 `tenant` 分离），dedupe key 按租户隔离；worker/批处理收口、双租户联合验收、备份恢复仍待做。
+  - **P4 进行中**：Gitea webhook 已按 `organization_repos` 找租户、secret_ref 从环境解析，未知 repo 404；PPM `company_ref`、approver `tenant_id`、artifact `owner org` 已按 `organization_external_refs` 逐组织解析（开户可带 `companyRef` / `approverTenantId` / `artifactOrgId`，缺失时对应链路 fail-closed）；notify 的 intent 已加 `tenant_ref`（与接入方 `tenant` 分离），dedupe key 按租户隔离；worker/批处理收口、Cloud Pivot 联合验收、备份恢复仍待做；本仓双租户验收脚本 `scripts/saas_two_tenant_acceptance.py` 已跑通（开户/RLS/停用/导出/恢复）。
 - 外部参考：
   - cloud-pivot：[docs/design/shared-tenant-v1.md](../../../portals/cloud-pivot/docs/design/shared-tenant-v1.md)
   - tu：[docs/design-saas-shared-tenant-v1.md](../../tu/docs/design-saas-shared-tenant-v1.md)

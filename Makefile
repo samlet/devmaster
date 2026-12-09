@@ -15,7 +15,7 @@ HTTP_PORT ?= 8291
 .PHONY: web-env status up down restart help tools proto proto-check db-create migrate migrate-test migrate-status \
         run relay worker consumer dev web-install web-dev web-build web-check \
         seed-check seed-dataset reconcile snapshot report-snapshot gitea-reconcile approver-bootstrap version-gate test-version-gate perf-baseline test test-integration lint build check clean \
-        tenancy-inventory seed-local-tenant
+        tenancy-inventory seed-local-tenant saas-acceptance
 
 help:
 	@echo "make tools            检查 go / buf / atlas"
@@ -55,6 +55,7 @@ help:
 	@echo "make check            lint + test（提交前跑这个）"
 	@echo "make tenancy-inventory SaaS 租户/RLS 结构清单（只读）"
 	@echo "make seed-local-tenant 本地组织 1 的测试用户成员关系（仅开发）"
+	@echo "make saas-acceptance   双租户平台+RLS 验收（需 platform/DB 环境变量）"
 
 tools:
 	@command -v go >/dev/null || (echo "go not found" && exit 1)
@@ -87,6 +88,9 @@ migrate-status:
 
 tenancy-inventory:
 	python3 scripts/check_saas_tenancy_inventory.py --database-url $(DB_NAME)
+
+saas-acceptance:
+	python3 scripts/saas_two_tenant_acceptance.py
 
 seed-local-tenant:
 	psql -d $(DB_NAME) -v ON_ERROR_STOP=1 \
