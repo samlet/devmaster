@@ -5,9 +5,14 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
+	"net/http"
+	"net/url"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/config"
@@ -31,7 +36,10 @@ func run() error {
 	fs := flag.NewFlagSet(command, flag.ExitOnError)
 	configPath := fs.String("config", "", "path to YAML configuration file")
 	code := fs.String("code", "", "organization code (show)")
-	ref := fs.String("ref", "", "tenant_ref or org_<uuid> (usage)")
+	ref := fs.String("ref", "", "tenant_ref or org_<uuid> (usage/suspend/resume)")
+	platformURL := fs.String("platform-url", envOr("DEVMASTER_PLATFORM_URL", ""), "platform API base URL")
+	platformToken := fs.String("platform-token", envOr("DEVMASTER_PLATFORM_TOKEN", ""), "platform API bearer token")
+	actor := fs.String("actor", "cli:"+os.Getenv("USER"), "platform audit actor")
 	if err := fs.Parse(os.Args[2:]); err != nil {
 		return err
 	}
@@ -102,9 +110,59 @@ func run() error {
 			usage.TenantRef, usage.Organization.ID, usage.Organization.Code,
 			usage.Organization.Status, usage.Seats)
 		return nil
+	case "suspend", "resume":
+		if *ref == "" {
+			return fmt.Errorf("-ref is required")
+		}
+		if *platformURL == "" || *platformToken == "" {
+			return fmt.Errorf("-platform-url and -platform-token are required")
+		}
+		action := "deactivate"
+		if command == "resume" {
+			action = "resume"
+		}
+		result, err := platformAction(*platformURL, *platformToken, *ref, action, *actor)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("tenant_ref=%s org=%s status=%s changed=%v\n",
+			result["tenantRef"], result["organizationRef"], result["status"], result["changed"])
+		return nil
 	default:
 		return fmt.Errorf("unknown command %q (list|show|usage)", command)
 	}
+}
+
+func platformAction(base, token, ref, action, actor string) (map[string]any, error) {
+	endpoint := strings.TrimRight(base, "/") + "/platform/v1/tenants/" +
+		url.PathEscape(ref) + "/" + action
+	request, err := http.NewRequest(http.MethodPost, endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+	request.Header.Set("Authorization", "Bearer "+token)
+	request.Header.Set("X-Platform-Actor", actor)
+	response, err := (&http.Client{Timeout: 15 * time.Second}).Do(request)
+	if err != nil {
+		return nil, fmt.Errorf("call platform: %w", err)
+	}
+	defer response.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(response.Body, 64<<10))
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		return nil, fmt.Errorf("platform %s returned %d: %s", action, response.StatusCode, strings.TrimSpace(string(body)))
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return nil, fmt.Errorf("decode platform response: %w", err)
+	}
+	return payload, nil
+}
+
+func envOr(name, fallback string) string {
+	if value := strings.TrimSpace(os.Getenv(name)); value != "" {
+		return value
+	}
+	return fallback
 }
 
 func firstNonEmpty(values ...string) string {

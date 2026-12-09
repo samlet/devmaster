@@ -95,9 +95,13 @@ cd backend
 go run ./cmd/tenant-admin list -config configs/local.yaml
 go run ./cmd/tenant-admin show -config configs/local.yaml -code devmaster-local
 go run ./cmd/tenant-admin usage -config configs/local.yaml -ref org_<uuid>
+go run ./cmd/tenant-admin suspend -ref org_<uuid> \
+  -platform-url http://127.0.0.1:8292 -platform-token "$DEVMASTER_PLATFORM_TOKEN"
+go run ./cmd/tenant-admin resume -ref org_<uuid> \
+  -platform-url http://127.0.0.1:8292 -platform-token "$DEVMASTER_PLATFORM_TOKEN"
 ```
 
-状态变更（停用/恢复）仍走 `/platform/v1/tenants/...`，审计归平台面；CLI 不直接改库。
+`list/show/usage` 只读 control DSN；`suspend/resume` 走平台 API，审计归平台面，CLI 不直接改库。
 
 ## 6. 监控与告警
 
