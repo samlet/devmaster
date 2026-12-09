@@ -172,6 +172,7 @@ Cloud Pivot 共享租户登记清单：`deploy/cloud-pivot/devmaster-shared-tena
 | [09 运维手册](docs/09-运维手册.md) | 启动顺序、定时任务、故障处理、备份与回滚 |
 | [11 SaaS 共享租户与 RLS 改造方案](docs/11-SaaS共享租户与RLS改造方案.md) | 现状、目标模型、RLS 硬化、Keycloak Organizations、生命周期与分期 |
 | [12 SaaS 上线与回滚手册](docs/12-SaaS上线与回滚手册.md) | 生产启用顺序、环境变量、Keycloak、监控、备份与回滚红线 |
+| [13 SaaS 实施证据](docs/13-SaaS实施证据.md) | 提交序列、可复跑证据、剩余外部动作 |
 
 原始需求：[docs/drafts/draft.md](docs/drafts/draft.md) ·
 参考：[docs/drafts/jira-like-system-draft.md](docs/drafts/jira-like-system-draft.md)

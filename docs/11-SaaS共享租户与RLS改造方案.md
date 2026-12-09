@@ -4,6 +4,7 @@
 - 状态：**P0–P3 已实施；P4 基本完成；P5 预检脚本已落地（2026-12-09）**。§1 描述的是 P0 前的基线，最新落地范围见下方“实施进度”。
 - 前置阅读：[03 总体架构](03-总体架构与技术落地.md)、[04 领域模型](04-领域模型与数据设计.md)、[06 集成契约](06-集成契约与事件设计.md)
 - 上线手册：[12 SaaS 上线与回滚](12-SaaS上线与回滚手册.md)
+- 实施证据：[13 SaaS 实施证据](13-SaaS实施证据.md)
 - Cloud Pivot 登记清单：`deploy/cloud-pivot/devmaster-shared-tenant.json`；adapter release 模板：`deploy/cloud-pivot/devmaster-shared-adapter-release.example.json`（Cloud Pivot 侧 `925d032` 已加契约测试接受 devmaster 声明）
 - 实施进度：
   - **P0 已完成**：AGENTS/docs 漂移修正；`scripts/check_saas_tenancy_inventory.py` 结构清单；`make tenancy-inventory`。
