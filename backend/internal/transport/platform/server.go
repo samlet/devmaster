@@ -78,6 +78,7 @@ func (s *Server) handleProvision(w http.ResponseWriter, r *http.Request) {
 		SubscriptionID   string `json:"subscriptionId"`
 		CompanyRef       string `json:"companyRef"`
 		ApproverTenantID string `json:"approverTenantId"`
+		ArtifactOrgID    string `json:"artifactOrgId"`
 		Admin            struct {
 			Issuer   string   `json:"issuer"`
 			Subjects []string `json:"subjects"`
@@ -110,6 +111,7 @@ func (s *Server) handleProvision(w http.ResponseWriter, r *http.Request) {
 		SubscriptionID:   payload.SubscriptionID,
 		CompanyRef:       payload.CompanyRef,
 		ApproverTenantID: payload.ApproverTenantID,
+		ArtifactOrgID:    payload.ArtifactOrgID,
 		AdminIssuer:      payload.Admin.Issuer,
 		AdminSubjects:    payload.Admin.Subjects,
 		KeycloakOrgID:    payload.Keycloak.OrganizationID,

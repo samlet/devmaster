@@ -37,11 +37,13 @@ import (
 // Evidence 是一份待存证的内容。Role 是 artifact 侧的资源角色，必须与
 // registry 里 content type 的 allowed_roles 一致（devmaster 统一用 evidence）。
 type Evidence struct {
-	ContentType string
-	Title       string
-	Metadata    map[string]any
-	Role        string
-	Text        string
+	// OrganizationID 是 devmaster 的租户 id；SaaS 下由 resolver 映射到 artifact 的 owner org。
+	OrganizationID uuid.UUID
+	ContentType    string
+	Title          string
+	Metadata       map[string]any
+	Role           string
+	Text           string
 }
 
 // Sealed 是一次存证的结果。Ref 是唯一该被持久化的东西。
@@ -57,12 +59,13 @@ type Sealed struct {
 
 // Client 是 artifact ContentService 的客户端。零值不可用，用 New 构造。
 type Client struct {
-	content contentv1.ContentServiceClient
-	conn    *grpc.ClientConn
-	cfg     config.ArtifactConfig
-	tenant  uuid.UUID
-	org     uuid.UUID
-	tokens  oauth2.TokenSource
+	content              contentv1.ContentServiceClient
+	conn                 *grpc.ClientConn
+	cfg                  config.ArtifactConfig
+	tenant               uuid.UUID
+	org                  uuid.UUID
+	organizationResolver func(ctx context.Context, organizationID uuid.UUID) (uuid.UUID, error)
+	tokens               oauth2.TokenSource
 }
 
 // New 建立连接与令牌源。配置不完整时直接报错——存证是发布链的一环，
@@ -113,6 +116,13 @@ func New(ctx context.Context, cfg config.ArtifactConfig, dialOptions ...grpc.Dia
 	}, nil
 }
 
+// WithOrganizationResolver 把 devmaster organization id 映射到 artifact owner org。
+// 未接入时沿用 cfg.OrganizationID（legacy 单租户）。
+func (c *Client) WithOrganizationResolver(resolver func(ctx context.Context, organizationID uuid.UUID) (uuid.UUID, error)) *Client {
+	c.organizationResolver = resolver
+	return c
+}
+
 // Close 释放连接。
 func (c *Client) Close() error {
 	if c == nil || c.conn == nil {
@@ -158,12 +168,19 @@ func (c *Client) SealEvidence(ctx context.Context, evidence Evidence) (Sealed, e
 		return Sealed{}, err
 	}
 
+	ownerOrg := c.org
+	if evidence.OrganizationID != uuid.Nil && c.organizationResolver != nil {
+		ownerOrg, err = c.organizationResolver(ctx, evidence.OrganizationID)
+		if err != nil {
+			return Sealed{}, fmt.Errorf("resolve artifact organization: %w", err)
+		}
+	}
 	metadata, err := structpb.NewStruct(evidence.Metadata)
 	if err != nil {
 		return Sealed{}, fmt.Errorf("encode evidence metadata: %w", err)
 	}
 	created, err := c.content.CreateContent(ctx, &contentv1.CreateContentRequest{
-		OwnerOrgId:     c.org.String(),
+		OwnerOrgId:     ownerOrg.String(),
 		Namespace:      c.cfg.Namespace,
 		ContentType:    evidence.ContentType,
 		Title:          evidence.Title,

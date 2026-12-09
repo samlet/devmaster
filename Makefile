@@ -95,6 +95,7 @@ seed-local-tenant:
 		-v bob_sub="$${DEVMASTER_BOB_SUB:-bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb}" \
 		-v company_ref="$${DEVMASTER_SUITE_COMPANY_REF:-C001}" \
 		-v approver_tenant="$${DEVMASTER_APPROVER_TENANT_ID:-default}" \
+		-v artifact_org="$${DEVMASTER_ARTIFACT_ORGANIZATION_ID:-00000000-0000-0000-0000-000000000001}" \
 		-f scripts/seed-local-tenant.sql
 
 status:

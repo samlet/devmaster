@@ -37,6 +37,7 @@ func TestProvisionLifecycleIdempotency(t *testing.T) {
 			"subscriptionId":   "sub-1",
 			"companyRef":       "C001",
 			"approverTenantId": "default",
+			"artifactOrgId":    "00000000-0000-0000-0000-000000000001",
 			"admin": map[string]any{
 				"issuer":   "https://idp.example.com/realms/orchard",
 				"subjects": []string{"admin-1"},

@@ -19,7 +19,8 @@ ON CONFLICT (id) DO NOTHING;
 INSERT INTO organization_external_refs (organization_id, system, external_id)
 VALUES
     ('00000000-0000-0000-0000-000000000001', 'ppm', :'company_ref'),
-    ('00000000-0000-0000-0000-000000000001', 'approver', :'approver_tenant')
+    ('00000000-0000-0000-0000-000000000001', 'approver', :'approver_tenant'),
+    ('00000000-0000-0000-0000-000000000001', 'artifact_org', :'artifact_org')
 ON CONFLICT (organization_id, system) DO UPDATE
 SET external_id = excluded.external_id, updated_at = now();
 

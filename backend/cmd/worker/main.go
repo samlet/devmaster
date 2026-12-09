@@ -94,6 +94,17 @@ func run() error {
 		if err != nil {
 			return fmt.Errorf("artifact client: %w", err)
 		}
+		artifactClient.WithOrganizationResolver(func(ctx context.Context, organizationID uuid.UUID) (uuid.UUID, error) {
+			ref, err := tenants.ExternalRef(ctx, organizationID, "artifact_org")
+			if err != nil {
+				return uuid.Nil, err
+			}
+			artifactOrg, err := uuid.Parse(ref)
+			if err != nil || artifactOrg == uuid.Nil {
+				return uuid.Nil, fmt.Errorf("artifact_org for organization %s is not a nonzero UUID", organizationID)
+			}
+			return artifactOrg, nil
+		})
 		defer artifactClient.Close()
 		activities.Artifact = artifactClient
 		logger.Info("artifact 证据存证已接入",

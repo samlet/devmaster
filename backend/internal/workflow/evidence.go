@@ -63,8 +63,9 @@ func (a *Activities) SealEvidence(ctx context.Context, input ReleaseInput, info 
 		ApproverID:  approval.ApproverID,
 	}
 	sealed, err := a.Artifact.SealEvidence(ctx, artifact.Evidence{
-		ContentType: a.Artifact.EvidenceType(),
-		Title:       evidenceTitle(evidence),
+		OrganizationID: input.OrganizationID,
+		ContentType:    a.Artifact.EvidenceType(),
+		Title:          evidenceTitle(evidence),
 		Metadata: map[string]any{
 			"release_id":   evidence.ReleaseID,
 			"version_id":   evidence.VersionID,

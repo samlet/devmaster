@@ -29,6 +29,7 @@ type ProvisionInput struct {
 	SubscriptionID   string
 	CompanyRef       string
 	ApproverTenantID string
+	ArtifactOrgID    string
 	AdminIssuer      string
 	AdminSubjects    []string
 	KeycloakOrgID    string
@@ -175,6 +176,21 @@ func (s *Store) Provision(ctx context.Context, in ProvisionInput) (ProvisionResu
 	if strings.TrimSpace(in.SubscriptionID) != "" {
 		subscriptionID = strings.TrimSpace(in.SubscriptionID)
 	}
+	if strings.TrimSpace(in.ArtifactOrgID) != "" {
+		if _, err := uuid.Parse(in.ArtifactOrgID); err != nil {
+			return ProvisionResult{}, fmt.Errorf("%w: artifactOrgId is not a UUID", ErrInvalid)
+		}
+		_, err = tx.ExecContext(ctx, `
+			INSERT INTO organization_external_refs (organization_id, system, external_id)
+			VALUES ($1, 'artifact_org', $2)
+			ON CONFLICT (organization_id, system) DO UPDATE
+			SET external_id = excluded.external_id, updated_at = now()`,
+			orgID, strings.TrimSpace(in.ArtifactOrgID))
+		if err != nil {
+			return ProvisionResult{}, translateTenantError(err, "insert artifact external ref")
+		}
+	}
+
 	if strings.TrimSpace(in.ApproverTenantID) != "" {
 		_, err = tx.ExecContext(ctx, `
 			INSERT INTO organization_external_refs (organization_id, system, external_id)
@@ -222,6 +238,7 @@ func (s *Store) Provision(ctx context.Context, in ProvisionInput) (ProvisionResu
 		"subscription_id": in.SubscriptionID,
 		"company_ref":     in.CompanyRef,
 		"approver_tenant": in.ApproverTenantID,
+		"artifact_org":    in.ArtifactOrgID,
 	})
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO platform_tenant_audit_events
