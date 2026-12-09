@@ -8,12 +8,20 @@ import (
 	"github.com/google/uuid"
 )
 
+// ListOrganizations 返回全部租户（运维查看用）。
+func (s *Store) ListOrganizations(ctx context.Context) ([]Organization, error) {
+	return s.listOrganizations(ctx, ``)
+}
+
 // ListActiveOrganizations 给批处理/调度器枚举可运行租户。控制面枚举、运行面逐租户。
 func (s *Store) ListActiveOrganizations(ctx context.Context) ([]Organization, error) {
+	return s.listOrganizations(ctx, `WHERE status = 'ACTIVE'`)
+}
+
+func (s *Store) listOrganizations(ctx context.Context, where string) ([]Organization, error) {
 	rows, err := s.db.SQL.QueryContext(ctx, `
 		SELECT id, code, name, status, keycloak_issuer, keycloak_org_id::text, keycloak_org_alias
-		  FROM organizations
-		 WHERE status = 'ACTIVE'
+		  FROM organizations `+where+`
 		 ORDER BY code`)
 	if err != nil {
 		return nil, fmt.Errorf("list active organizations: %w", err)

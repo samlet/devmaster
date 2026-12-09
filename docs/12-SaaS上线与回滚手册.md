@@ -84,6 +84,17 @@ DEVMASTER_OIDC_REDIRECT_URI=https://devmaster.example.com/api/auth/callback
 
 **禁止**：`ALTER TABLE ... DISABLE ROW LEVEL SECURITY` 作为回滚手段；用 superuser 长期跑运行进程；把 `DEVMASTER_DATABASE_URL` 指向 owner 当作“临时修复”。
 
+## 5.1 运营只读命令
+
+```bash
+cd backend
+go run ./cmd/tenant-admin list -config configs/local.yaml
+go run ./cmd/tenant-admin show -config configs/local.yaml -code devmaster-local
+go run ./cmd/tenant-admin usage -config configs/local.yaml -ref org_<uuid>
+```
+
+状态变更（停用/恢复）仍走 `/platform/v1/tenants/...`，审计归平台面；CLI 不直接改库。
+
 ## 6. 监控与告警
 
 | 信号 | 阈值（初始） |
