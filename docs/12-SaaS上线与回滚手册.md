@@ -100,6 +100,7 @@ go run ./cmd/tenant-admin usage -config configs/local.yaml -ref org_<uuid>
 | 信号 | 阈值（初始） |
 | --- | --- |
 | RLS `WITH CHECK` 拒绝 | 任意持续出现即查（正常路径应为 0） |
+| 停用租户写拒绝（HTTP） | `devmaster_tenant_write_denied_total` 持续增长说明有客户端未处理 403 |
 | 无租户上下文请求 | 任意出现即告警（`organization is required` / `missing X-BFF-Organization`） |
 | platform API 5xx | >0 持续 5 分钟 |
 | relay 延迟 | pending > 100 或最老事件 > 5 分钟 |

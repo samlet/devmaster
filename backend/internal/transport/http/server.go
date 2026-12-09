@@ -276,6 +276,9 @@ func (s *Server) tenantGuard(next http.Handler) http.Handler {
 			return
 		}
 		if org.Status != tenant.StatusActive {
+			if s.metrics != nil {
+				s.metrics.TenantWriteDenied.Inc()
+			}
 			http.Error(w, "organization is not active (read-only)", http.StatusForbidden)
 			return
 		}

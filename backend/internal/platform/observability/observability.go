@@ -19,11 +19,12 @@ import (
 type Metrics struct {
 	registry *prometheus.Registry
 
-	GRPCDuration    *prometheus.HistogramVec
-	OutboxSent      prometheus.Counter
-	OutboxFailed    prometheus.Counter
-	OutboxPending   prometheus.Gauge
-	ProductsCreated prometheus.Counter
+	GRPCDuration      *prometheus.HistogramVec
+	OutboxSent        prometheus.Counter
+	OutboxFailed      prometheus.Counter
+	OutboxPending     prometheus.Gauge
+	ProductsCreated   prometheus.Counter
+	TenantWriteDenied prometheus.Counter
 }
 
 func NewMetrics() *Metrics {
@@ -51,8 +52,13 @@ func NewMetrics() *Metrics {
 			Name: "devmaster_products_created_total",
 			Help: "创建的产品数",
 		}),
+		TenantWriteDenied: prometheus.NewCounter(prometheus.CounterOpts{
+			Name: "devmaster_tenant_write_denied_total",
+			Help: "组织非 ACTIVE 时被拒绝的写请求数",
+		}),
 	}
-	registry.MustRegister(metrics.GRPCDuration, metrics.OutboxSent, metrics.OutboxFailed, metrics.OutboxPending, metrics.ProductsCreated)
+	registry.MustRegister(metrics.GRPCDuration, metrics.OutboxSent, metrics.OutboxFailed,
+		metrics.OutboxPending, metrics.ProductsCreated, metrics.TenantWriteDenied)
 	return metrics
 }
 
