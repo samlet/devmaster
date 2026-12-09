@@ -50,7 +50,7 @@ DEVMASTER_OIDC_REDIRECT_URI=https://devmaster.example.com/api/auth/callback
 
 ## 3. Keycloak（orchard）落地步骤
 
-1. 在 orchard 建 confidential client `devmaster-web`：Authorization Code + PKCE S256；redirect 指向控制台回调。
+1. 在 orchard 建 confidential client `devmaster-web`：声明见 `deploy/keycloak/orchard-devmaster-client.json`（已同步到 local-idp `realms/orchard/clients/devmaster-web.json`）；Authorization Code + PKCE S256；redirect 指向控制台回调。
 2. 把 `organization` 加入 default/optional client scopes；给 client 挂 audience mapper，使 access token 的 `aud` 含 `devmaster-api`。
 3. 为每个租户建 Keycloak Organization（alias = `organizations.code`），加入初始管理员。
 4. Cloud Pivot 开户时把 `keycloak.organizationId` / `alias`、`admin.subjects` 传给 devmaster；devmaster 只登记本地成员与映射。

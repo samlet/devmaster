@@ -1,0 +1,48 @@
+{
+  "comment": "devmaster 控制台在 orchard realm 的 client（授权码 + PKCE S256）。organization 是可选 scope；audience mapper 注入 devmaster-api。directAccessGrantsEnabled 只为本地 token 联调，生产应关闭。",
+  "clientId": "devmaster-web",
+  "secret": "devmaster-web-dev-secret-2026",
+  "publicClient": false,
+  "bearerOnly": false,
+  "standardFlowEnabled": true,
+  "implicitFlowEnabled": false,
+  "directAccessGrantsEnabled": true,
+  "serviceAccountsEnabled": false,
+  "consentRequired": false,
+  "redirectUris": [
+    "http://127.0.0.1:3031/api/auth/callback",
+    "http://localhost:3031/api/auth/callback"
+  ],
+  "webOrigins": [
+    "http://127.0.0.1:3031",
+    "http://localhost:3031"
+  ],
+  "attributes": {
+    "pkce.code.challenge.method": "S256",
+    "post.logout.redirect.uris": "http://127.0.0.1:3031/*##http://localhost:3031/*"
+  },
+  "defaultClientScopes": [
+    "basic",
+    "profile",
+    "email",
+    "roles",
+    "web-origins",
+    "acr"
+  ],
+  "optionalClientScopes": [
+    "organization"
+  ],
+  "protocolMappers": [
+    {
+      "name": "devmaster-api-audience",
+      "protocol": "openid-connect",
+      "protocolMapper": "oidc-audience-mapper",
+      "config": {
+        "included.custom.audience": "devmaster-api",
+        "access.token.claim": "true",
+        "id.token.claim": "false",
+        "userinfo.token.claim": "false"
+      }
+    }
+  ]
+}
