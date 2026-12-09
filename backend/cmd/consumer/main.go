@@ -29,6 +29,7 @@ import (
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/config"
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/database"
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/logging"
+	"github.com/xiaofeiwu/devmaster/backend/internal/platform/tenant"
 	"github.com/xiaofeiwu/devmaster/backend/internal/workflow"
 )
 
@@ -72,11 +73,18 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	db, err := database.Open(ctx, cfg.Database, logger)
+	db, err := database.OpenDSN(ctx, cfg.Database.RuntimeDSN(),
+		cfg.Database.MaxOpenConns, cfg.Database.MaxIdleConns, cfg.Database.ConnMaxLifetime, logger)
 	if err != nil {
 		return err
 	}
 	defer db.Close()
+	if err := database.VerifyRuntimeRole(ctx, db); err != nil {
+		return fmt.Errorf("runtime database role: %w", err)
+	}
+	if err := tenant.VerifyRuntimePolicies(ctx, db); err != nil {
+		return fmt.Errorf("runtime database policies: %w", err)
+	}
 
 	temporalClient, err := client.Dial(client.Options{
 		HostPort:  cfg.Temporal.HostPort,
@@ -204,7 +212,7 @@ func (h *releaseHandler) markReceived(ctx context.Context, organizationID uuid.U
 			INSERT INTO inbox_events
 				(organization_id, source_system, event_id, event_type, event_version, subject, payload, payload_sha256, status)
 			VALUES ($1,'devmaster',$2,$3,1,$4,$5,$6,'RECEIVED')
-			ON CONFLICT (source_system, event_id) DO NOTHING`,
+			ON CONFLICT (organization_id, source_system, event_id) DO NOTHING`,
 			organizationID, event.EventID, event.EventType, event.EventType, raw, hash[:])
 		if err != nil {
 			return err

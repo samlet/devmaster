@@ -44,6 +44,7 @@ func TestCreateGetListWritesOutboxInSameTransaction(t *testing.T) {
 	dbtest.Cleanup(t)
 	repo := productpostgres.NewRepository(db)
 	organizationID := uuid.New()
+	dbtest.Organization(t, organizationID)
 
 	product, event := newProduct(t, organizationID, "hosp")
 	created, err := repo.Create(context.Background(), product, []outbox.Event{event})
@@ -88,6 +89,7 @@ func TestCreateRejectsDuplicateKey(t *testing.T) {
 	dbtest.Cleanup(t)
 	repo := productpostgres.NewRepository(db)
 	organizationID := uuid.New()
+	dbtest.Organization(t, organizationID)
 
 	product, event := newProduct(t, organizationID, "FI")
 	if _, err := repo.Create(context.Background(), product, []outbox.Event{event}); err != nil {
@@ -109,6 +111,8 @@ func TestOrganizationIsolation(t *testing.T) {
 	dbtest.Cleanup(t)
 	repo := productpostgres.NewRepository(db)
 	orgA, orgB := uuid.New(), uuid.New()
+	dbtest.Organization(t, orgA)
+	dbtest.Organization(t, orgB)
 
 	product, event := newProduct(t, orgA, "PPM")
 	if _, err := repo.Create(context.Background(), product, []outbox.Event{event}); err != nil {

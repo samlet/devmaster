@@ -31,13 +31,14 @@ from dataclasses import dataclass, field
 
 # 已知的 RLS 例外：不是“设计正确”，而是 P0 基线上必须显式登记的债务。
 # 新增例外必须写理由；P2 收口后这里应该清空（outbox/inbox/product_counters 都补上）。
-KNOWN_RLS_EXCEPTIONS = {
-    "outbox_events": "relay 跨租户扫描；P2 开 RLS 并改用 devmaster_relay",
-    "inbox_events": "consumer/relay 运维表；P2 开 RLS 并按 org 写入",
-    "product_counters": "无 organization_id；应用先校验 product 归属；P2 加 org 列",
+KNOWN_RLS_EXCEPTIONS: dict[str, str] = {
+    # P2 后这三张表都已纳入 RLS；保留空字典是给后续新增例外的显式入口。
 }
 
 # 控制面/全局表：没有 tenant 维度是设计，不是漏。
+# 运行角色确实需要的 DELETE：目前只有移除工作项链接。
+ALLOWED_DELETE = {"work_item_links"}
+
 GLOBAL_TABLES = {
     "organizations": "租户根（控制面）",
     "organization_members": "租户成员关系（控制面）",
@@ -129,7 +130,7 @@ def main() -> int:
                            "SELECT has_schema_privilege(:'role', 'public', 'CREATE')::text;",
                            {"role": args.runtime_role})
         delete_rows = psql(args.database_url, """
-            SELECT count(*)::text
+            SELECT table_name
               FROM information_schema.role_table_grants
              WHERE table_schema = 'public'
                AND grantee = :'role'
@@ -206,11 +207,11 @@ def main() -> int:
             errors.append(f"运行角色 {role_name}: 拥有 {owned_rows[0][0]} 张 public 表（应为非 owner）")
 
     create_on_public = as_bool(create_rows[0][0]) if create_rows else False
-    delete_grants = int(delete_rows[0][0]) if delete_rows else 0
+    unexpected_delete = sorted({row[0] for row in delete_rows} - ALLOWED_DELETE)
     if create_on_public:
-        known.append("运行角色对 public 有 CREATE（P2 前保留，收口时 REVOKE）")
-    if delete_grants:
-        known.append(f"运行角色仍有 {delete_grants} 张表的 DELETE 授权（P2 按表收权）")
+        known.append("运行角色对 public 有 CREATE（应在 bootstrap 中 REVOKE）")
+    if unexpected_delete:
+        known.append("运行角色有未登记的 DELETE 授权: " + ", ".join(unexpected_delete))
 
     print(f"SaaS tenancy inventory: database={database} runtime_role={args.runtime_role}")
     print(

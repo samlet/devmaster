@@ -31,7 +31,7 @@ func (r *Repository) RecordDelivery(ctx context.Context, organizationID uuid.UUI
 			INSERT INTO inbox_events
 				(organization_id, source_system, event_id, event_type, event_version, subject, payload, payload_sha256, status)
 			VALUES ($1,'gitea',$2,$3,1,$3,$4,$5,'PROCESSED')
-			ON CONFLICT (source_system, event_id) DO NOTHING`,
+			ON CONFLICT (organization_id, source_system, event_id) DO NOTHING`,
 			organizationID, deliveryID, eventType, payload, hash[:])
 		if err != nil {
 			return err

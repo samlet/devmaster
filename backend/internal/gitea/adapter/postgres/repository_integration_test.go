@@ -21,6 +21,7 @@ func TestGiteaPushLinkingIsIdempotent(t *testing.T) {
 	db := dbtest.DB(t)
 	dbtest.Cleanup(t)
 	org := uuid.New()
+	dbtest.Organization(t, org)
 	product, err := productdomain.NewProduct(productdomain.NewProductInput{
 		OrganizationID: org, Key: "HOSP", Name: "酒店 PMS",
 	})

@@ -27,6 +27,7 @@ func newFixture(t *testing.T) *fixture {
 	db := dbtest.DB(t)
 	dbtest.Cleanup(t)
 	organizationID := uuid.New()
+	dbtest.Organization(t, organizationID)
 
 	product, err := productdomain.NewProduct(productdomain.NewProductInput{
 		OrganizationID: organizationID,

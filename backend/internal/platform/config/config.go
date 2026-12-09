@@ -48,15 +48,40 @@ type ServerConfig struct {
 }
 
 type DatabaseConfig struct {
-	Host            string        `yaml:"host"`
-	Port            int           `yaml:"port"`
-	Name            string        `yaml:"name"`
-	User            string        `yaml:"user"`
-	Password        string        `yaml:"password"`
-	SSLMode         string        `yaml:"ssl_mode"`
+	Host     string `yaml:"host"`
+	Port     int    `yaml:"port"`
+	Name     string `yaml:"name"`
+	User     string `yaml:"user"`
+	Password string `yaml:"password"`
+	SSLMode  string `yaml:"ssl_mode"`
+	// P2 起按用途拆 DSN；为空时回退到上面的单库配置（本地/兼容）。
+	RuntimeURL      string        `yaml:"runtime_url"`
+	ControlURL      string        `yaml:"control_url"`
+	RelayURL        string        `yaml:"relay_url"`
 	MaxOpenConns    int           `yaml:"max_open_conns"`
 	MaxIdleConns    int           `yaml:"max_idle_conns"`
 	ConnMaxLifetime time.Duration `yaml:"conn_max_lifetime"`
+}
+
+func (c DatabaseConfig) RuntimeDSN() string {
+	if strings.TrimSpace(c.RuntimeURL) != "" {
+		return c.RuntimeURL
+	}
+	return c.DSN()
+}
+
+func (c DatabaseConfig) ControlDSN() string {
+	if strings.TrimSpace(c.ControlURL) != "" {
+		return c.ControlURL
+	}
+	return c.DSN()
+}
+
+func (c DatabaseConfig) RelayDSN() string {
+	if strings.TrimSpace(c.RelayURL) != "" {
+		return c.RelayURL
+	}
+	return c.DSN()
 }
 
 type LoggingConfig struct {
@@ -335,6 +360,9 @@ func applyEnv(cfg *Config) {
 	setString(&cfg.Database.Name, "DEVMASTER_DATABASE_NAME")
 	setString(&cfg.Database.User, "DEVMASTER_DATABASE_USER")
 	setString(&cfg.Database.Password, "DEVMASTER_DATABASE_PASSWORD")
+	setString(&cfg.Database.RuntimeURL, "DEVMASTER_RUNTIME_DATABASE_URL")
+	setString(&cfg.Database.ControlURL, "DEVMASTER_CONTROL_DATABASE_URL")
+	setString(&cfg.Database.RelayURL, "DEVMASTER_RELAY_DATABASE_URL")
 	setString(&cfg.NATS.URL, "DEVMASTER_NATS_URL")
 	setString(&cfg.NATS.Stream, "DEVMASTER_NATS_STREAM")
 	setString(&cfg.Suite.CompanyRef, "DEVMASTER_SUITE_COMPANY_REF")
@@ -397,6 +425,11 @@ func (c Config) Validate() error {
 			if strings.TrimSpace(issuer.Issuer) == "" || strings.TrimSpace(issuer.Audience) == "" {
 				return fmt.Errorf("auth.issuers[%d]: issuer and audience are required", idx)
 			}
+		}
+		if strings.TrimSpace(c.Database.RuntimeURL) == "" ||
+			strings.TrimSpace(c.Database.ControlURL) == "" ||
+			strings.TrimSpace(c.Database.RelayURL) == "" {
+			return errors.New("database.runtime_url/control_url/relay_url are required in production")
 		}
 		// 发布证据是审计事实：生产环境关掉存证等于发布链缺一环。
 		if !c.Artifact.Enabled {

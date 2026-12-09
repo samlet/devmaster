@@ -68,10 +68,10 @@ func (r *Repository) ReserveIdentity(ctx context.Context, organizationID, produc
 		}
 		var sequence int64
 		err = tx.QueryRowContext(ctx, `
-			INSERT INTO product_counters (product_id, next_seq) VALUES ($1, 1)
+			INSERT INTO product_counters (product_id, organization_id, next_seq) VALUES ($1, $2, 1)
 			ON CONFLICT (product_id) DO UPDATE
 			   SET next_seq = product_counters.next_seq + 1, updated_at = now()
-			RETURNING next_seq`, productID).Scan(&sequence)
+			RETURNING next_seq`, productID, organizationID).Scan(&sequence)
 		if err != nil {
 			return fmt.Errorf("allocate work item sequence: %w", err)
 		}

@@ -1,4 +1,4 @@
-h1:6cutfExPnGRzoCVj1RxHxVyOAYxDSLPEZHlLTJF/iyk=
+h1:/8V+uh8Rm4jO121DAIKc3kjxn+Kw54Fr5THGwGMNKsY=
 0001_init.sql h1:AFNC8pRGEI2e+BgLtNd0eqwTDMDpOejWWDK944VoQsY=
 0002_workitem.sql h1:vOaIo3iDnjtXUpwlNG+ETpsV4XS/nyYcdiLIvuTPUHU=
 0003_sprint_board.sql h1:2YkZXREia5sWh8/Vg2Ae3uZj6CPiWMvdgkUngCoW6jE=
@@ -9,3 +9,5 @@ h1:6cutfExPnGRzoCVj1RxHxVyOAYxDSLPEZHlLTJF/iyk=
 0008_report_snapshot.sql h1:0r/VKE93mxsiQrMdXN3Zuu8I64o4j61pUtfi4qyFj44=
 0009_partial_reversal.sql h1:rPTmeG98hT9ZkQ6oijE+kqPl6M7GpUbC9eGWQ4/t/hc=
 0010_tenancy_control.sql h1:m8aLGm0c9hdY5V8E18YNOhoKnELBC4PtYBh1RGjpxis=
+0011_rls_hardening.sql h1:87zHOTlNACTPs9GsOpBEQ8itzbFJ7a1H+wIPmkzIub4=
+0012_schema_privileges.sql h1:9NeCs5flKYYhpG9iKbq08dx7o2zvujMGlhCVVe4EXFg=

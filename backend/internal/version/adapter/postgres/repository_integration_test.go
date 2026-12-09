@@ -2,6 +2,7 @@ package postgres_test
 
 import (
 	"context"
+	"database/sql"
 	"testing"
 
 	"github.com/google/uuid"
@@ -30,6 +31,7 @@ func newFixture(t *testing.T) *fixture {
 	db := dbtest.DB(t)
 	dbtest.Cleanup(t)
 	org := uuid.New()
+	dbtest.Organization(t, org)
 	product, err := productdomain.NewProduct(productdomain.NewProductInput{
 		OrganizationID: org, Key: "HOSP", Name: "酒店 PMS",
 	})
@@ -129,8 +131,12 @@ func TestReleaseLifecycleAndScopeFreeze(t *testing.T) {
 	db := dbtest.DB(t)
 	for _, subject := range []string{"dev.v1.release.submitted", "dev.v1.version.released"} {
 		var count int
-		if err := db.SQL.QueryRow(
-			`SELECT count(*) FROM outbox_events WHERE subject = $1`, subject).Scan(&count); err != nil {
+		err := db.InOrgTx(context.Background(), f.actor.OrganizationID, func(tx *sql.Tx) error {
+			return tx.QueryRow(
+				`SELECT count(*) FROM outbox_events WHERE organization_id = $1 AND subject = $2`,
+				f.actor.OrganizationID, subject).Scan(&count)
+		})
+		if err != nil {
 			t.Fatalf("查 outbox 失败：%v", err)
 		}
 		if count != 1 {

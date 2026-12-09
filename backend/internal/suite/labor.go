@@ -42,24 +42,26 @@ var laborNamespace = uuid.MustParse("fcbfc842-5cfc-4b0e-9531-4c3770c98b44")
 
 // WorkLoggedInput 是一条 labor.work.logged.v1 所需的事实。
 type WorkLoggedInput struct {
-	WorkLogID   uuid.UUID // work_record_ref（与 dev.v1 的 work_log_id 同空间）
-	PersonRef   string    // author_id（Keycloak sub，无姓名）
-	Minutes     int
-	WorkDate    time.Time
-	ProjectCode string // 可空
-	WBSCode     string // 可空
-	GradeCode   string // 可空；缺省时 PPM 按来源兜底职级或暂存
+	OrganizationID uuid.UUID // RLS 归属；outbox 行必须带，不能落零值
+	WorkLogID      uuid.UUID // work_record_ref（与 dev.v1 的 work_log_id 同空间）
+	PersonRef      string    // author_id（Keycloak sub，无姓名）
+	Minutes        int
+	WorkDate       time.Time
+	ProjectCode    string // 可空
+	WBSCode        string // 可空
+	GradeCode      string // 可空；缺省时 PPM 按来源兜底职级或暂存
 }
 
 // WorkReversedInput 是一条 labor.work.reversed.v1 所需的事实。
 // WorkLogID 是红冲记录自身 id（不是原单）；ReversalOf 钉原 work_record_ref。
 type WorkReversedInput struct {
-	WorkLogID   uuid.UUID
-	ReversalOf  uuid.UUID
-	PersonRef   string
-	Minutes     int // 必须为负（红冲记录本身即负）
-	ProjectCode string
-	WBSCode     string
+	OrganizationID uuid.UUID
+	WorkLogID      uuid.UUID
+	ReversalOf     uuid.UUID
+	PersonRef      string
+	Minutes        int // 必须为负（红冲记录本身即负）
+	ProjectCode    string
+	WBSCode        string
 }
 
 func eventID(kind string, workRecordRef string) uuid.UUID {
@@ -72,6 +74,9 @@ func LoggedEvent(in WorkLoggedInput, companyRef string, occurredAt time.Time) (o
 	companyRef = strings.TrimSpace(companyRef)
 	if companyRef == "" {
 		return outbox.Event{}, fmt.Errorf("suite labor event requires company_ref")
+	}
+	if in.OrganizationID == uuid.Nil {
+		return outbox.Event{}, fmt.Errorf("suite labor event requires organization_id")
 	}
 	if in.Minutes < 1 || in.Minutes > 24*60 {
 		return outbox.Event{}, fmt.Errorf("minutes %d 超出 C-C 单条上界 [1,1440]", in.Minutes)
@@ -91,8 +96,8 @@ func LoggedEvent(in WorkLoggedInput, companyRef string, occurredAt time.Time) (o
 	if in.GradeCode != "" {
 		payload["grade_code"] = in.GradeCode
 	}
-	return buildEvent(eventID("logged", in.WorkLogID.String()), SubjectLogged, companyRef,
-		in.WorkLogID.String(), occurredAt, payload)
+	return buildEvent(in.OrganizationID, eventID("logged", in.WorkLogID.String()), SubjectLogged,
+		companyRef, in.WorkLogID.String(), occurredAt, payload)
 }
 
 // ReversedEvent 装配 reversed 信封（红冲=独立反向记录，minutes 取负）。
@@ -100,6 +105,9 @@ func ReversedEvent(in WorkReversedInput, companyRef string, occurredAt time.Time
 	companyRef = strings.TrimSpace(companyRef)
 	if companyRef == "" {
 		return outbox.Event{}, fmt.Errorf("suite labor event requires company_ref")
+	}
+	if in.OrganizationID == uuid.Nil {
+		return outbox.Event{}, fmt.Errorf("suite labor event requires organization_id")
 	}
 	if in.Minutes > -1 || in.Minutes < -24*60 {
 		return outbox.Event{}, fmt.Errorf("minutes %d 超出 C-C 红冲上界 [-1440,-1]", in.Minutes)
@@ -116,14 +124,14 @@ func ReversedEvent(in WorkReversedInput, companyRef string, occurredAt time.Time
 	if in.WBSCode != "" {
 		payload["wbs_code"] = in.WBSCode
 	}
-	return buildEvent(eventID("reversed", in.WorkLogID.String()), SubjectReversed, companyRef,
-		in.WorkLogID.String(), occurredAt, payload)
+	return buildEvent(in.OrganizationID, eventID("reversed", in.WorkLogID.String()), SubjectReversed,
+		companyRef, in.WorkLogID.String(), occurredAt, payload)
 }
 
 // buildEvent 组装 humanres 式样公开信封（套件统一九键；载荷无金额无姓名）。
 // aggregate_id 用 work_logs.id（uuid 形态契约要求）；aggregate_version 恒 1
 // （记录不可变，更正走 reversed + 新 logged）。
-func buildEvent(eventUUID uuid.UUID, eventType, companyRef, aggregateID string, occurredAt time.Time, payload map[string]any) (outbox.Event, error) {
+func buildEvent(organizationID, eventUUID uuid.UUID, eventType, companyRef, aggregateID string, occurredAt time.Time, payload map[string]any) (outbox.Event, error) {
 	envelope := map[string]any{
 		"event_id":          eventUUID.String(),
 		"schema_version":    schemaVersion,
@@ -140,9 +148,10 @@ func buildEvent(eventUUID uuid.UUID, eventType, companyRef, aggregateID string, 
 		return outbox.Event{}, fmt.Errorf("marshal suite labor envelope: %w", err)
 	}
 	return outbox.Event{
-		EventID: eventUUID,
-		Subject: eventType,
-		Payload: raw,
+		OrganizationID: organizationID,
+		EventID:        eventUUID,
+		Subject:        eventType,
+		Payload:        raw,
 		Headers: map[string]string{
 			"event_type":  eventType,
 			"event_id":    eventUUID.String(),

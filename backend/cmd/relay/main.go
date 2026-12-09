@@ -42,11 +42,15 @@ func run() error {
 	startupCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 
-	db, err := database.Open(startupCtx, cfg.Database, logger)
+	db, err := database.OpenDSN(startupCtx, cfg.Database.RelayDSN(),
+		cfg.Database.MaxOpenConns, cfg.Database.MaxIdleConns, cfg.Database.ConnMaxLifetime, logger)
 	if err != nil {
 		return err
 	}
 	defer db.Close()
+	if err := database.VerifyRelayRole(startupCtx, db); err != nil {
+		return fmt.Errorf("relay database role: %w", err)
+	}
 
 	client, err := jetstream.Connect(startupCtx, cfg.NATS)
 	if err != nil {

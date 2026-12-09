@@ -1,10 +1,10 @@
 package postgres_test
 
 import (
-	"strings"
 	"context"
 	"database/sql"
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -33,6 +33,7 @@ func newFixture(t *testing.T) *fixture {
 	db := dbtest.DB(t)
 	dbtest.Cleanup(t)
 	org := uuid.New()
+	dbtest.Organization(t, org)
 	product, err := productdomain.NewProduct(productdomain.NewProductInput{
 		OrganizationID: org, Key: "HOSP", Name: "酒店 PMS",
 	})
@@ -76,8 +77,11 @@ func TestWorkLogAppendOnlyAndReversal(t *testing.T) {
 	// E7 payload 必须与 PPM 契约一致。
 	db := dbtest.DB(t)
 	var payload []byte
-	if err := db.SQL.QueryRow(
-		`SELECT payload FROM outbox_events WHERE subject = 'dev.v1.work.logged'`).Scan(&payload); err != nil {
+	if err := db.InOrgTx(context.Background(), f.org, func(tx *sql.Tx) error {
+		return tx.QueryRow(
+			`SELECT payload FROM outbox_events WHERE organization_id = $1 AND subject = 'dev.v1.work.logged'`,
+			f.org).Scan(&payload)
+	}); err != nil {
 		t.Fatalf("读 outbox 失败：%v", err)
 	}
 	var envelope struct {
@@ -99,8 +103,11 @@ func TestWorkLogAppendOnlyAndReversal(t *testing.T) {
 	// C-C 双发：同一事务必须同时落 labor.work.logged.v1（套件词汇）。
 	var laborRaw []byte
 	var laborHeaders []byte
-	if err := db.SQL.QueryRow(
-		`SELECT payload, headers FROM outbox_events WHERE subject = 'labor.work.logged.v1'`).Scan(&laborRaw, &laborHeaders); err != nil {
+	if err := db.InOrgTx(context.Background(), f.org, func(tx *sql.Tx) error {
+		return tx.QueryRow(
+			`SELECT payload, headers FROM outbox_events WHERE organization_id = $1 AND subject = 'labor.work.logged.v1'`,
+			f.org).Scan(&laborRaw, &laborHeaders)
+	}); err != nil {
 		t.Fatalf("读 labor outbox 失败：%v", err)
 	}
 	var laborEnvelope struct {

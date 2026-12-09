@@ -83,13 +83,14 @@ func TestPayloadFieldSetAndMoneyBan(t *testing.T) {
 
 func loggedInput() suite.WorkLoggedInput {
 	return suite.WorkLoggedInput{
-		WorkLogID:   uuid.MustParse("6f1c2a54-3f0e-4d2b-9c5a-1a2b3c4d5e6f"),
-		PersonRef:   "local-dev",
-		Minutes:     90,
-		WorkDate:    time.Date(2026, 11, 21, 0, 0, 0, 0, time.UTC),
-		ProjectCode: "ETO-2026-001",
-		WBSCode:     "",
-		GradeCode:   "P5",
+		OrganizationID: uuid.MustParse("00000000-0000-0000-0000-000000000001"),
+		WorkLogID:      uuid.MustParse("6f1c2a54-3f0e-4d2b-9c5a-1a2b3c4d5e6f"),
+		PersonRef:      "local-dev",
+		Minutes:        90,
+		WorkDate:       time.Date(2026, 11, 21, 0, 0, 0, 0, time.UTC),
+		ProjectCode:    "ETO-2026-001",
+		WBSCode:        "",
+		GradeCode:      "P5",
 	}
 }
 
@@ -145,11 +146,12 @@ func TestReversedEnvelope(t *testing.T) {
 	reversalID := uuid.MustParse("7a2d3b65-4f1e-4e3c-8d6b-2b3c4d5e6f70")
 	originalID := uuid.MustParse("6f1c2a54-3f0e-4d2b-9c5a-1a2b3c4d5e6f")
 	event, err := suite.ReversedEvent(suite.WorkReversedInput{
-		WorkLogID:   reversalID,
-		ReversalOf:  originalID,
-		PersonRef:   "local-dev",
-		Minutes:     -90,
-		ProjectCode: "ETO-2026-001",
+		OrganizationID: uuid.MustParse("00000000-0000-0000-0000-000000000001"),
+		WorkLogID:      reversalID,
+		ReversalOf:     originalID,
+		PersonRef:      "local-dev",
+		Minutes:        -90,
+		ProjectCode:    "ETO-2026-001",
 	}, "C001", time.Now())
 	if err != nil {
 		t.Fatalf("装配 reversed 信封失败：%v", err)

@@ -55,12 +55,14 @@ func seedEvent(t *testing.T, organizationID uuid.UUID) outbox.Event {
 
 func TestDispatcherSendsAndMarks(t *testing.T) {
 	db := dbtest.DB(t)
+	relayDB := dbtest.RelayDB(t)
 	dbtest.Cleanup(t)
 	organizationID := uuid.New()
+	dbtest.Organization(t, organizationID)
 	event := seedEvent(t, organizationID)
 
 	publisher := &fakePublisher{}
-	dispatcher := outbox.NewDispatcher(db, outbox.NewRepository(), publisher, nil,
+	dispatcher := outbox.NewDispatcher(relayDB, outbox.NewRepository(), publisher, nil,
 		slog.New(slog.NewTextHandler(io.Discard, nil)),
 		config.OutboxConfig{BatchSize: 10, MaxAttempts: 3, BaseBackoff: time.Second, MaxBackoff: time.Minute})
 	sent, err := dispatcher.RunOnce(context.Background())
@@ -81,12 +83,14 @@ func TestDispatcherSendsAndMarks(t *testing.T) {
 
 func TestDispatcherBacksOffOnFailure(t *testing.T) {
 	db := dbtest.DB(t)
+	relayDB := dbtest.RelayDB(t)
 	dbtest.Cleanup(t)
 	organizationID := uuid.New()
+	dbtest.Organization(t, organizationID)
 	event := seedEvent(t, organizationID)
 
 	publisher := &fakePublisher{fail: true}
-	dispatcher := outbox.NewDispatcher(db, outbox.NewRepository(), publisher, nil,
+	dispatcher := outbox.NewDispatcher(relayDB, outbox.NewRepository(), publisher, nil,
 		slog.New(slog.NewTextHandler(io.Discard, nil)),
 		config.OutboxConfig{BatchSize: 10, MaxAttempts: 3, BaseBackoff: 2 * time.Second, MaxBackoff: time.Minute})
 	sent, err := dispatcher.RunOnce(context.Background())
@@ -108,8 +112,9 @@ func TestDispatcherBacksOffOnFailure(t *testing.T) {
 	}
 
 	// 把下次尝试时间拨到当下，模拟退避到期后重试成功。
-	if _, err := db.SQL.ExecContext(context.Background(),
-		`UPDATE outbox_events SET next_attempt_at = now() WHERE event_id = $1`, event.EventID); err != nil {
+	if _, err := relayDB.SQL.ExecContext(context.Background(),
+		`UPDATE outbox_events SET next_attempt_at = now() WHERE organization_id = $1 AND event_id = $2`,
+		organizationID, event.EventID); err != nil {
 		t.Fatalf("调整重试时间失败：%v", err)
 	}
 	publisher.fail = false

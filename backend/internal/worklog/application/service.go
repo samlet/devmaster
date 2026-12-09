@@ -132,13 +132,14 @@ func (s *Service) Log(ctx context.Context, actor Actor, cmd LogCommand) (domain.
 	// C-C 套件劳务双发：同一业务事实发 labor.work.logged.v1（dev.v1 退役前
 	// 并存；同一 work_record_ref 空间，PPM 按 source_system 分源天然不双计）。
 	laborEvent, err := suite.LoggedEvent(suite.WorkLoggedInput{
-		WorkLogID:   log.ID,
-		PersonRef:   log.AuthorID,
-		Minutes:     log.Minutes,
-		WorkDate:    log.WorkDate,
-		ProjectCode: deref(log.ProjectCode),
-		WBSCode:     deref(log.WBSCode),
-		GradeCode:   deref(log.GradeCode),
+		OrganizationID: actor.OrganizationID,
+		WorkLogID:      log.ID,
+		PersonRef:      log.AuthorID,
+		Minutes:        log.Minutes,
+		WorkDate:       log.WorkDate,
+		ProjectCode:    deref(log.ProjectCode),
+		WBSCode:        deref(log.WBSCode),
+		GradeCode:      deref(log.GradeCode),
 	}, s.suiteCompanyRef, time.Now().UTC())
 	if err != nil {
 		return domain.WorkLog{}, err
@@ -200,12 +201,13 @@ func (s *Service) Reverse(ctx context.Context, actor Actor, workLogID uuid.UUID,
 	events := []outbox.Event{event}
 	// C-C 红冲双发：labor.work.reversed.v1（minutes 恒负，reversal_of 钉原单）。
 	laborEvent, err := suite.ReversedEvent(suite.WorkReversedInput{
-		WorkLogID:   reversal.ID,
-		ReversalOf:  workLogID,
-		PersonRef:   reversal.AuthorID,
-		Minutes:     reversal.Minutes,
-		ProjectCode: deref(reversal.ProjectCode),
-		WBSCode:     deref(reversal.WBSCode),
+		OrganizationID: actor.OrganizationID,
+		WorkLogID:      reversal.ID,
+		ReversalOf:     workLogID,
+		PersonRef:      reversal.AuthorID,
+		Minutes:        reversal.Minutes,
+		ProjectCode:    deref(reversal.ProjectCode),
+		WBSCode:        deref(reversal.WBSCode),
 	}, s.suiteCompanyRef, time.Now().UTC())
 	if err != nil {
 		return domain.WorkLog{}, err

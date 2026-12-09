@@ -9,6 +9,8 @@ import (
 	"context"
 	"database/sql"
 	"os"
+
+	"github.com/google/uuid"
 	"sync"
 	"testing"
 	"time"
@@ -52,6 +54,39 @@ func DB(t *testing.T) *database.DB {
 	return appDB
 }
 
+// Organization 确保测试用的组织根存在。P2 起业务表的 organization_id
+// 有外键指向 organizations；集成测试不能再用裸 uuid.New() 当租户。
+// RelayDB 返回 devmaster_relay 连接：只有 outbox 的 SELECT/UPDATE，BYPASSRLS。
+// outbox relay 的测试必须用它，不能再用运行角色——P2 起运行角色没有 UPDATE。
+func RelayDB(t *testing.T) *database.DB {
+	t.Helper()
+	Require(t)
+	cfg := config.Default()
+	cfg.Database.Name = envOr("DEVMASTER_DATABASE_NAME", "devmaster_test")
+	cfg.Database.User = "devmaster_relay"
+	cfg.Database.Password = "devmaster_dev_only"
+	db, err := database.Open(context.Background(), cfg.Database,
+		logging.New(config.LoggingConfig{Level: "error", Format: "text"}))
+	if err != nil {
+		t.Fatalf("open relay database: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	return db
+}
+
+func Organization(t *testing.T, id uuid.UUID) {
+	t.Helper()
+	owner := Owner(t)
+	_, err := owner.ExecContext(context.Background(), `
+		INSERT INTO organizations (id, code, name, status)
+		VALUES ($1, $2, $3, 'ACTIVE')
+		ON CONFLICT (id) DO NOTHING`,
+		id, "test-"+id.String(), "集成测试组织")
+	if err != nil {
+		t.Fatalf("insert test organization: %v", err)
+	}
+}
+
 // Owner 返回 owner 连接，供测试准备控制面数据（组织/成员）。
 // 用 owner 是因为运行角色对控制面表只有 SELECT；不要用它跑业务断言。
 func Owner(t *testing.T) *sql.DB {
@@ -77,8 +112,8 @@ func Cleanup(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	const statement = `TRUNCATE TABLE products, outbox_events, inbox_events, idempotency_keys
-		RESTART IDENTITY CASCADE`
+	const statement = `TRUNCATE TABLE products, outbox_events, inbox_events, idempotency_keys,
+		organizations RESTART IDENTITY CASCADE`
 	if _, err := owner.ExecContext(ctx, statement); err != nil {
 		t.Fatalf("truncate test database: %v", err)
 	}

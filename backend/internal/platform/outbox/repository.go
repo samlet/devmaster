@@ -26,7 +26,7 @@ func (r *Repository) Insert(ctx context.Context, tx *sql.Tx, event Event) error 
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO outbox_events (organization_id, event_id, subject, payload, headers)
 		VALUES ($1, $2, $3, $4, $5)
-		ON CONFLICT (event_id) DO NOTHING`,
+		ON CONFLICT (organization_id, event_id) DO NOTHING`,
 		event.OrganizationID, event.EventID, event.Subject, event.Payload, headers)
 	if err != nil {
 		return fmt.Errorf("insert outbox event %s: %w", event.Subject, err)

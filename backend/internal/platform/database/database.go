@@ -13,6 +13,8 @@ import (
 	"database/sql"
 	"fmt"
 	"log/slog"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -26,25 +28,112 @@ type DB struct {
 }
 
 func Open(ctx context.Context, cfg config.DatabaseConfig, logger *slog.Logger) (*DB, error) {
-	pool, err := sql.Open("pgx", cfg.DSN())
+	return OpenDSN(ctx, cfg.DSN(), cfg.MaxOpenConns, cfg.MaxIdleConns, cfg.ConnMaxLifetime, logger)
+}
+
+// OpenDSN 按显式 DSN 开连接。P2 起 server/worker/consumer/relay 各自用自己的角色
+// 连接，不再共用 cfg.DSN()；这里不解析业务配置，只负责连接与日志。
+func OpenDSN(ctx context.Context, dsn string, maxOpen, maxIdle int, lifetime time.Duration, logger *slog.Logger) (*DB, error) {
+	pool, err := sql.Open("pgx", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("open database: %w", err)
 	}
-	pool.SetMaxOpenConns(cfg.MaxOpenConns)
-	pool.SetMaxIdleConns(cfg.MaxIdleConns)
-	pool.SetConnMaxLifetime(cfg.ConnMaxLifetime)
+	pool.SetMaxOpenConns(maxOpen)
+	pool.SetMaxIdleConns(maxIdle)
+	pool.SetConnMaxLifetime(lifetime)
 
 	pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	if err := pool.PingContext(pingCtx); err != nil {
 		_ = pool.Close()
-		return nil, fmt.Errorf("ping database %s:%d/%s: %w", cfg.Host, cfg.Port, cfg.Name, err)
+		return nil, fmt.Errorf("ping database %s: %w", redactedDSN(dsn), err)
 	}
-	logger.Info("database connected",
-		slog.String("host", cfg.Host),
-		slog.Int("port", cfg.Port),
-		slog.String("database", cfg.Name))
+	logger.Info("database connected", slog.String("target", redactedDSN(dsn)))
 	return &DB{SQL: pool}, nil
+}
+
+// VerifyRuntimeRole 在启动时证明运行角色真的受 RLS 约束。
+// 误配成 owner/superuser 时 RLS 会静默失效，必须在进程起来前拒绝。
+func VerifyRuntimeRole(ctx context.Context, db *DB) error {
+	var (
+		current   string
+		superuser bool
+		bypassRLS bool
+		canLogin  bool
+	)
+	err := db.SQL.QueryRowContext(ctx, `
+		SELECT current_user, rolsuper, rolbypassrls, rolcanlogin
+		  FROM pg_roles WHERE rolname = current_user`).
+		Scan(&current, &superuser, &bypassRLS, &canLogin)
+	if err != nil {
+		return fmt.Errorf("verify runtime role: %w", err)
+	}
+	if superuser {
+		return fmt.Errorf("runtime role %s is superuser; RLS is bypassed", current)
+	}
+	if bypassRLS {
+		return fmt.Errorf("runtime role %s has BYPASSRLS; RLS is bypassed", current)
+	}
+	if !canLogin {
+		return fmt.Errorf("runtime role %s cannot login", current)
+	}
+	var owned int
+	if err := db.SQL.QueryRowContext(ctx, `
+		SELECT count(*) FROM pg_tables
+		 WHERE schemaname = 'public' AND tableowner = current_user`).Scan(&owned); err != nil {
+		return fmt.Errorf("verify runtime role ownership: %w", err)
+	}
+	if owned > 0 {
+		return fmt.Errorf("runtime role %s owns %d table(s); it must be non-owner", current, owned)
+	}
+	var canCreate bool
+	if err := db.SQL.QueryRowContext(ctx,
+		`SELECT has_schema_privilege(current_user, 'public', 'CREATE')`).Scan(&canCreate); err != nil {
+		return fmt.Errorf("verify runtime schema privilege: %w", err)
+	}
+	if canCreate {
+		return fmt.Errorf("runtime role %s can CREATE in public schema; revoke it", current)
+	}
+	return nil
+}
+
+// VerifyRelayRole 只允许 devmaster_relay 这类显式 BYPASSRLS 的运维角色。
+func VerifyRelayRole(ctx context.Context, db *DB) error {
+	var (
+		current   string
+		superuser bool
+		bypassRLS bool
+		canLogin  bool
+	)
+	err := db.SQL.QueryRowContext(ctx, `
+		SELECT current_user, rolsuper, rolbypassrls, rolcanlogin
+		  FROM pg_roles WHERE rolname = current_user`).
+		Scan(&current, &superuser, &bypassRLS, &canLogin)
+	if err != nil {
+		return fmt.Errorf("verify relay role: %w", err)
+	}
+	if superuser {
+		return fmt.Errorf("relay role %s is superuser; use a dedicated BYPASSRLS role", current)
+	}
+	if !bypassRLS {
+		return fmt.Errorf("relay role %s must have BYPASSRLS to scan all tenants", current)
+	}
+	if !canLogin {
+		return fmt.Errorf("relay role %s cannot login", current)
+	}
+	return nil
+}
+
+func redactedDSN(dsn string) string {
+	parsed, err := url.Parse(dsn)
+	if err != nil || parsed.Host == "" {
+		return "database"
+	}
+	user := ""
+	if parsed.User != nil {
+		user = parsed.User.Username() + "@"
+	}
+	return fmt.Sprintf("%s%s/%s", user, parsed.Host, strings.TrimPrefix(parsed.Path, "/"))
 }
 
 func (d *DB) Close() error { return d.SQL.Close() }

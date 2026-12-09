@@ -18,6 +18,7 @@ import (
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/logging"
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/notify"
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/subjectregistry"
+	"github.com/xiaofeiwu/devmaster/backend/internal/platform/tenant"
 	versionpostgres "github.com/xiaofeiwu/devmaster/backend/internal/version/adapter/postgres"
 	versionapplication "github.com/xiaofeiwu/devmaster/backend/internal/version/application"
 	"github.com/xiaofeiwu/devmaster/backend/internal/workflow"
@@ -41,11 +42,18 @@ func run() error {
 	logger := logging.New(cfg.Logging)
 	slog.SetDefault(logger)
 
-	db, err := database.Open(context.Background(), cfg.Database, logger)
+	db, err := database.OpenDSN(context.Background(), cfg.Database.RuntimeDSN(),
+		cfg.Database.MaxOpenConns, cfg.Database.MaxIdleConns, cfg.Database.ConnMaxLifetime, logger)
 	if err != nil {
 		return err
 	}
 	defer db.Close()
+	if err := database.VerifyRuntimeRole(context.Background(), db); err != nil {
+		return fmt.Errorf("runtime database role: %w", err)
+	}
+	if err := tenant.VerifyRuntimePolicies(context.Background(), db); err != nil {
+		return fmt.Errorf("runtime database policies: %w", err)
+	}
 
 	temporalClient, err := client.Dial(client.Options{
 		HostPort:  cfg.Temporal.HostPort,

@@ -144,11 +144,14 @@ github.com/xiaofeiwu/subject-registry  => ../../../portals/subject-registry
   orchard Organizations(D1)。
 - 人身份:验签后的 `sub` 去 subject-registry 查锚点,
   **必须带与登记时相同的 issuer**(`SubjectIssuer` 应取 token 的 issuer,不能写死配置)。
-- **RLS 已存在**:当前 16 张表 `ENABLE` + `FORCE ROW LEVEL SECURITY`,
+- **RLS 已存在**:当前 19 张表 `ENABLE` + `FORCE ROW LEVEL SECURITY`,
   策略读 `app.organization_id`;运行时角色 `devmaster_app` 非 owner、非 superuser、
-  `NOBYPASSRLS`。
-- **SaaS 控制面还没建**:没有 `organizations` 表、成员关系、生命周期、平台开户/停用/导出 API。
-  不要把当前的组织隔离当成已完成的多租户。
+  `NOBYPASSRLS`,启动时会校验角色与策略。
+- **SaaS 控制面已建根与成员**:有 `organizations` / `organization_members` /
+  `organization_external_refs` / `organization_repos`;仍缺生命周期、平台开户/停用/导出 API。
+  不要把当前状态当成已完成的多租户。
+- 数据库按用途拆 DSN:`runtime`(业务)、`control`(租户根/成员)、`relay`(outbox,唯一 BYPASSRLS)。
+  进程启动会拒绝 superuser/BYPASSRLS/owner 的运行角色。
 - 租户键:RLS 用 `organization_id`(uuid);跨系统用 `organizations.code`;
   人身份仍跨租户全局。
 - `recipientForApprover` 依次用 `approver` 与 `keycloak` 两个 source 查同一字符串——
@@ -161,7 +164,8 @@ github.com/xiaofeiwu/subject-registry  => ../../../portals/subject-registry
    `(source_system, external_id)`;把 tenant 拼进去,同一个人在不同租户里会变成两个锚点。
 3. **不要把本地 id 冒充 OIDC sub。** 本地 id 用 `MANUAL` 登记且不带 issuer。
 4. **租户声明必须与成员关系交叉校验**,不能只信 claim,也不能只查成员表。
-   当前 auth 仍只信 claim(P1 补 `organization_members`),这条在 P1 前属于已知缺口。
+   P1 已落地:每个请求用 `(organization_id, issuer, subject)` 查 `organization_members`;
+   不要退回到只信 JWT 的 organization/org_ids claim。
 5. **跨租户读取必须显式标注**,并在审计脚本的排除清单里登记理由。
 
 ### 本仓特有的坑

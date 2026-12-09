@@ -15,6 +15,10 @@ database:
   # 本地专用口令，生产从密钥管理注入。
   password: devmaster_dev_only
   ssl_mode: disable
+  # P2：按用途拆 DSN。控制面/relay 角色本地免密（trust），生产从密钥管理注入。
+  runtime_url: postgres://devmaster_app:devmaster_dev_only@127.0.0.1:5432/devmaster_dev?sslmode=disable
+  control_url: postgres://devmaster_control@127.0.0.1:5432/devmaster_dev?sslmode=disable
+  relay_url: postgres://devmaster_relay@127.0.0.1:5432/devmaster_dev?sslmode=disable
   max_open_conns: 20
   max_idle_conns: 5
   conn_max_lifetime: 30m

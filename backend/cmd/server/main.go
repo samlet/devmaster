@@ -66,17 +66,31 @@ func run() error {
 	startupCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 
-	db, err := database.Open(startupCtx, cfg.Database, logger)
+	db, err := database.OpenDSN(startupCtx, cfg.Database.RuntimeDSN(),
+		cfg.Database.MaxOpenConns, cfg.Database.MaxIdleConns, cfg.Database.ConnMaxLifetime, logger)
 	if err != nil {
 		return err
 	}
 	defer db.Close()
+	if err := database.VerifyRuntimeRole(startupCtx, db); err != nil {
+		return fmt.Errorf("runtime database role: %w", err)
+	}
+	if err := tenant.VerifyRuntimePolicies(startupCtx, db); err != nil {
+		return fmt.Errorf("runtime database policies: %w", err)
+	}
+
+	controlDB, err := database.OpenDSN(startupCtx, cfg.Database.ControlDSN(),
+		cfg.Database.MaxOpenConns, cfg.Database.MaxIdleConns, cfg.Database.ConnMaxLifetime, logger)
+	if err != nil {
+		return err
+	}
+	defer controlDB.Close()
 
 	authenticator, err := auth.New(startupCtx, cfg.Auth)
 	if err != nil {
 		return err
 	}
-	tenants := tenant.NewStore(db)
+	tenants := tenant.NewStore(controlDB)
 	authenticator.WithTenantResolver(tenants)
 
 	metrics := observability.NewMetrics()
