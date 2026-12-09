@@ -446,6 +446,22 @@ func (c Config) Validate() error {
 			strings.TrimSpace(c.Database.RelayURL) == "" {
 			return errors.New("database.runtime_url/control_url/relay_url are required in production")
 		}
+		hasOrganizations := false
+		for _, issuer := range issuers {
+			if issuer.Organizations {
+				hasOrganizations = true
+				break
+			}
+		}
+		if !hasOrganizations {
+			return errors.New("production requires at least one auth issuer with organizations=true (orchard)")
+		}
+		if strings.TrimSpace(c.Platform.Addr) == "" || strings.TrimSpace(c.Platform.Token) == "" {
+			return errors.New("platform.addr and platform.token are required in production")
+		}
+		if len(strings.TrimSpace(c.Integrations.BFFSharedSecret)) < 32 {
+			return errors.New("integrations.bff_shared_secret must be at least 32 chars in production")
+		}
 		// 发布证据是审计事实：生产环境关掉存证等于发布链缺一环。
 		if !c.Artifact.Enabled {
 			return errors.New("artifact.enabled must be true in production")

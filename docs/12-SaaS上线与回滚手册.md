@@ -46,7 +46,7 @@ DEVMASTER_OIDC_SCOPES=openid profile email organization
 DEVMASTER_OIDC_REDIRECT_URI=https://devmaster.example.com/api/auth/callback
 ```
 
-`DEVMASTER_ENV=production` 会拒绝：`auth.enabled=false`、`artifact.enabled=false`、缺 runtime/control/relay URL、platform addr 无 token、TLS 证书/私钥只配一半。
+`DEVMASTER_ENV=production` 会拒绝：`auth.enabled=false`、`artifact.enabled=false`、缺 runtime/control/relay URL、缺至少一个 `organizations=true` 的 issuer、platform addr/token 缺失、BFF secret 不足 32、TLS 证书/私钥只配一半。
 
 ## 3. Keycloak（orchard）落地步骤
 
