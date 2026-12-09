@@ -190,8 +190,10 @@ func run() error {
 			return fmt.Errorf("platform.addr %s is not loopback; TLS cert/key are required", cfg.Platform.Addr)
 		}
 		platformServer = &http.Server{
-			Addr:    cfg.Platform.Addr,
-			Handler: platformtransport.New(tenants, cfg.Platform.Token, logger).Handler(),
+			Addr: cfg.Platform.Addr,
+			Handler: platformtransport.New(tenants, cfg.Platform.Token, logger).
+				WithExporter(tenant.NewExporter(tenants, db, cfg.Platform.ExportDir)).
+				Handler(),
 		}
 		go func() {
 			logger.Info("platform API listening", slog.String("address", cfg.Platform.Addr))

@@ -20,7 +20,9 @@ func TestProvisionLifecycleIdempotency(t *testing.T) {
 	dbtest.Require(t)
 	dbtest.Cleanup(t)
 	db := dbtest.ControlDB(t)
-	server := platformhttp.New(tenant.NewStore(db), "platform-secret", slog.New(slog.NewTextHandler(io.Discard, nil)))
+	store := tenant.NewStore(db)
+	server := platformhttp.New(store, "platform-secret", slog.New(slog.NewTextHandler(io.Discard, nil))).
+		WithExporter(tenant.NewExporter(store, dbtest.DB(t), t.TempDir()))
 	handler := server.Handler()
 
 	code := "it-" + uuid.NewString()[:8]
@@ -72,6 +74,25 @@ func TestProvisionLifecycleIdempotency(t *testing.T) {
 	recorder, payload = do(t, handler, http.MethodPost, "/platform/v1/tenants/"+orgRef+"/resume", "")
 	if recorder.Code != http.StatusOK || payload["status"] != tenant.StatusActive || payload["changed"] != true {
 		t.Fatalf("resume status=%d payload=%v", recorder.Code, payload)
+	}
+
+	recorder, payload = do(t, handler, http.MethodGet, "/platform/v1/tenants/"+orgRef+"/usage", "")
+	if recorder.Code != http.StatusOK || payload["seats"] != float64(1) {
+		t.Fatalf("usage status=%d payload=%v", recorder.Code, payload)
+	}
+
+	recorder, payload = do(t, handler, http.MethodPost, "/platform/v1/tenants/"+orgRef+"/export", "")
+	if recorder.Code != http.StatusOK || payload["exportRef"] == "" || payload["digest"] == "" {
+		t.Fatalf("export status=%d payload=%v", recorder.Code, payload)
+	}
+	exportRef := payload["exportRef"].(string)
+	recorder, payload = do(t, handler, http.MethodGet, "/platform/v1/exports/"+exportRef, "")
+	if recorder.Code != http.StatusOK || payload["organizationRef"] != orgRef {
+		t.Fatalf("redeem export status=%d payload keys=%v", recorder.Code, payload)
+	}
+	recorder, _ = do(t, handler, http.MethodGet, "/platform/v1/exports/"+exportRef, "")
+	if recorder.Code != http.StatusGone {
+		t.Fatalf("second redeem status=%d, want 410", recorder.Code)
 	}
 }
 

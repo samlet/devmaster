@@ -141,6 +141,7 @@ type PlatformConfig struct {
 	Token       string `yaml:"token"`
 	TLSCertFile string `yaml:"tls_cert_file"`
 	TLSKeyFile  string `yaml:"tls_key_file"`
+	ExportDir   string `yaml:"export_dir"`
 }
 
 type NATSConfig struct {
@@ -408,6 +409,7 @@ func applyEnv(cfg *Config) {
 	setString(&cfg.Platform.Token, "DEVMASTER_PLATFORM_TOKEN")
 	setString(&cfg.Platform.TLSCertFile, "DEVMASTER_PLATFORM_TLS_CERT_FILE")
 	setString(&cfg.Platform.TLSKeyFile, "DEVMASTER_PLATFORM_TLS_KEY_FILE")
+	setString(&cfg.Platform.ExportDir, "DEVMASTER_PLATFORM_EXPORT_DIR")
 	setBool(&cfg.Subjects.Enabled, "DEVMASTER_SUBJECT_REGISTRY_ENABLED")
 	setString(&cfg.Subjects.Address, "DEVMASTER_SUBJECT_REGISTRY_ADDRESS")
 	setString(&cfg.Subjects.ServiceToken, "DEVMASTER_SUBJECT_REGISTRY_TOKEN")

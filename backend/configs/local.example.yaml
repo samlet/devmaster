@@ -139,3 +139,4 @@ subject_registry:
 #   token: devmaster-platform-local-token-0123456789
 #   tls_cert_file: ""
 #   tls_key_file: ""
+#   export_dir: .runtime/exports

@@ -19,13 +19,20 @@ import (
 )
 
 type Server struct {
-	store  *tenant.Store
-	token  string
-	logger *slog.Logger
+	store    *tenant.Store
+	exporter *tenant.Exporter
+	token    string
+	logger   *slog.Logger
 }
 
 func New(store *tenant.Store, token string, logger *slog.Logger) *Server {
 	return &Server{store: store, token: strings.TrimSpace(token), logger: logger}
+}
+
+// WithExporter 注入导出/席位能力；未注入时对应端点返回 503。
+func (s *Server) WithExporter(exporter *tenant.Exporter) *Server {
+	s.exporter = exporter
+	return s
 }
 
 func (s *Server) Handler() http.Handler {
@@ -33,6 +40,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /platform/v1/tenants", s.handleProvision)
 	mux.HandleFunc("POST /platform/v1/tenants/{ref}/deactivate", s.handleDeactivate)
 	mux.HandleFunc("POST /platform/v1/tenants/{ref}/resume", s.handleResume)
+	mux.HandleFunc("POST /platform/v1/tenants/{ref}/export", s.handleExport)
+	mux.HandleFunc("GET /platform/v1/exports/{ref}", s.handleRedeemExport)
+	mux.HandleFunc("GET /platform/v1/tenants/{ref}/usage", s.handleUsage)
 	return s.auth(mux)
 }
 
@@ -128,6 +138,53 @@ func (s *Server) handleResume(w http.ResponseWriter, r *http.Request) {
 	s.handleStatus(w, r, tenant.StatusActive, "RESUME")
 }
 
+func (s *Server) handleExport(w http.ResponseWriter, r *http.Request) {
+	if s.exporter == nil {
+		http.Error(w, "export is not configured", http.StatusServiceUnavailable)
+		return
+	}
+	result, err := s.exporter.Export(r.Context(), r.PathValue("ref"))
+	if err != nil {
+		s.writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"exportRef": result.ID.String(),
+		"digest":    result.Digest,
+		"counts":    result.Counts,
+		"expiresAt": result.ExpiresAt,
+	})
+}
+
+func (s *Server) handleRedeemExport(w http.ResponseWriter, r *http.Request) {
+	if s.exporter == nil {
+		http.Error(w, "export is not configured", http.StatusServiceUnavailable)
+		return
+	}
+	body, err := s.exporter.Redeem(r.Context(), r.PathValue("ref"))
+	if err != nil {
+		s.writeError(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(body)
+}
+
+func (s *Server) handleUsage(w http.ResponseWriter, r *http.Request) {
+	usage, err := s.store.Usage(r.Context(), r.PathValue("ref"))
+	if err != nil {
+		s.writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"organizationRef": usage.Organization.Ref(),
+		"code":            usage.Organization.Code,
+		"status":          usage.Organization.Status,
+		"seats":           usage.Seats,
+	})
+}
+
 func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, status, action string) {
 	ref := strings.TrimSpace(r.PathValue("ref"))
 	result, changed, err := s.store.SetStatus(r.Context(), ref, status, action, actor(r))
@@ -151,6 +208,10 @@ func (s *Server) writeError(w http.ResponseWriter, err error) {
 	case errors.Is(err, tenant.ErrNotFound):
 		http.Error(w, "tenant not found", http.StatusNotFound)
 	case errors.Is(err, tenant.ErrConflict):
+		http.Error(w, err.Error(), http.StatusConflict)
+	case errors.Is(err, tenant.ErrGone):
+		http.Error(w, "export is gone", http.StatusGone)
+	case errors.Is(err, tenant.ErrExportTooLarge):
 		http.Error(w, err.Error(), http.StatusConflict)
 	default:
 		if s.logger != nil {
