@@ -1,3 +1,4 @@
+import { backendGet } from "@/lib/bff";
 import Link from "next/link";
 import { Nav } from "../nav";
 
@@ -27,7 +28,6 @@ type WorkItemList = {
   total: number;
 };
 
-const API_URL = process.env.DEVMASTER_API_URL ?? "http://127.0.0.1:8291";
 
 const STATUS_LABELS: Record<string, string> = {
   BACKLOG: "待办池",
@@ -65,7 +65,7 @@ const TYPE_LABELS: Record<string, string> = {
 
 async function loadProducts(): Promise<Product[]> {
   try {
-    const response = await fetch(`${API_URL}/api/products?limit=50`, { cache: "no-store" });
+    const response = await backendGet("/api/products?limit=50");
     if (!response.ok) {
       return [];
     }
@@ -82,7 +82,7 @@ async function loadWorkItems(status: string, query: string): Promise<{ data?: Wo
   if (status) params.set("status", status);
   if (query) params.set("q", query);
   try {
-    const response = await fetch(`${API_URL}/api/work-items?${params.toString()}`, { cache: "no-store" });
+    const response = await backendGet(`/api/work-items?${params.toString()}`);
     if (!response.ok) {
       return { error: `后端返回 HTTP ${response.status}` };
     }

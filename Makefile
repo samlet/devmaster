@@ -15,7 +15,7 @@ HTTP_PORT ?= 8291
 .PHONY: web-env status up down restart help tools proto proto-check db-create migrate migrate-test migrate-status \
         run relay worker consumer dev web-install web-dev web-build web-check \
         seed-check seed-dataset reconcile snapshot report-snapshot gitea-reconcile approver-bootstrap version-gate test-version-gate perf-baseline test test-integration lint build check clean \
-        tenancy-inventory
+        tenancy-inventory seed-local-tenant
 
 help:
 	@echo "make tools            检查 go / buf / atlas"
@@ -54,6 +54,7 @@ help:
 	@echo "make build            编译全部进程"
 	@echo "make check            lint + test（提交前跑这个）"
 	@echo "make tenancy-inventory SaaS 租户/RLS 结构清单（只读）"
+	@echo "make seed-local-tenant 本地组织 1 的测试用户成员关系（仅开发）"
 
 tools:
 	@command -v go >/dev/null || (echo "go not found" && exit 1)
@@ -86,6 +87,13 @@ migrate-status:
 
 tenancy-inventory:
 	python3 scripts/check_saas_tenancy_inventory.py --database-url $(DB_NAME)
+
+seed-local-tenant:
+	psql -d $(DB_NAME) -v ON_ERROR_STOP=1 \
+		-v issuer="$${DEVMASTER_AUTH_ISSUER:-http://127.0.0.1:18281/realms/devmaster}" \
+		-v alice_sub="$${DEVMASTER_ALICE_SUB:-aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa}" \
+		-v bob_sub="$${DEVMASTER_BOB_SUB:-bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb}" \
+		-f scripts/seed-local-tenant.sql
 
 status:
 	./scripts/dev-stack.sh status

@@ -12,7 +12,7 @@ export default async function LoginPage({
 }) {
   const session = await readSession();
   if (session) {
-    redirect("/");
+    redirect(session.organizationId ? "/" : "/select-org");
   }
   const params = await searchParams;
   const quickAvailable = quickLoginAvailable();

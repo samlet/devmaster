@@ -27,8 +27,17 @@ logging:
 # production 下 enabled=false 会被配置校验直接拒绝启动。
 auth:
   enabled: false
-  issuer: http://127.0.0.1:8180/realms/devmaster
+  issuer: http://127.0.0.1:18281/realms/devmaster
   audience: devmaster-service
+  # SaaS：可改用签发方列表（D1 目标 orchard Organizations）。
+  # 列表非空时忽略上面的单 issuer/audience。
+  # issuers:
+  #   - issuer: http://127.0.0.1:8184/realms/orchard
+  #     audience: devmaster-api
+  #     organizations: true
+  #   - issuer: http://127.0.0.1:18281/realms/devmaster
+  #     audience: devmaster-service
+  #     legacy: true
   demo_subject: local-dev
   demo_organization_id: 00000000-0000-0000-0000-000000000001
   demo_roles:

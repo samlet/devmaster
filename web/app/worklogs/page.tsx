@@ -1,9 +1,8 @@
 import { Nav } from "../nav";
+import { backendGet } from "@/lib/bff";
 import { readSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
-
-const API_URL = process.env.DEVMASTER_API_URL ?? "http://127.0.0.1:8291";
 
 type WorkLog = {
   id: string;
@@ -28,7 +27,7 @@ async function loadWorkLogs(
   if (from) params.set("from", from);
   if (to) params.set("to", to);
   try {
-    const response = await fetch(`${API_URL}/api/worklogs?${params.toString()}`, { cache: "no-store" });
+    const response = await backendGet(`/api/worklogs?${params.toString()}`);
     if (!response.ok) {
       return { error: `后端返回 HTTP ${response.status}` };
     }

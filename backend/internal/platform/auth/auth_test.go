@@ -2,13 +2,17 @@ package auth
 
 import (
 	"context"
+	"encoding/base64"
 	"fmt"
 	"testing"
 
+	"github.com/google/uuid"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/metadata"
 
 	devv1 "github.com/xiaofeiwu/devmaster/backend/gen/go/dev/v1"
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/config"
+	"github.com/xiaofeiwu/devmaster/backend/internal/platform/tenant"
 )
 
 var serviceDescs = []grpc.ServiceDesc{
@@ -70,6 +74,10 @@ func TestDemoPrincipalIsInjectedWhenAuthDisabled(t *testing.T) {
 	if captured.Subject != "local-dev" || !captured.HasRole("DEV_ADMIN") {
 		t.Fatalf("demo principal 不对：%+v", captured)
 	}
+	if captured.Issuer != "demo" || captured.OrganizationCode != "devmaster-local" ||
+		captured.OrganizationStatus != tenant.StatusActive {
+		t.Fatalf("demo principal 的租户字段不对：%+v", captured)
+	}
 }
 
 func TestUnregisteredMethodIsRejected(t *testing.T) {
@@ -88,5 +96,110 @@ func TestUnregisteredMethodIsRejected(t *testing.T) {
 		})
 	if err == nil {
 		t.Fatal("未登记的方法应当被拒绝")
+	}
+}
+
+type fakeTenants struct {
+	org          tenant.Organization
+	member       tenant.Member
+	resolveCalls int
+	getCalls     int
+	lastIssuer   string
+	lastKC       string
+	lastAlias    string
+}
+
+func (f *fakeTenants) ResolveOrganization(_ context.Context, issuer, keycloakOrgID, alias string) (tenant.Organization, error) {
+	f.resolveCalls++
+	f.lastIssuer, f.lastKC, f.lastAlias = issuer, keycloakOrgID, alias
+	if f.org.ID == uuid.Nil {
+		return tenant.Organization{}, tenant.ErrNotFound
+	}
+	return f.org, nil
+}
+
+func (f *fakeTenants) GetOrganization(_ context.Context, id uuid.UUID) (tenant.Organization, error) {
+	f.getCalls++
+	if f.org.ID != id {
+		return tenant.Organization{}, tenant.ErrNotFound
+	}
+	return f.org, nil
+}
+
+func (f *fakeTenants) ResolveMember(_ context.Context, organizationID uuid.UUID, issuer, subject string) (tenant.Member, error) {
+	if f.member.OrganizationID != organizationID || f.member.Issuer != issuer || f.member.Subject != subject {
+		return tenant.Member{}, tenant.ErrNotFound
+	}
+	return f.member, nil
+}
+
+func TestTokenIssuer(t *testing.T) {
+	payload := base64.RawURLEncoding.EncodeToString([]byte(`{"iss":"https://idp.example.com/realms/orchard"}`))
+	got, err := tokenIssuer("header." + payload + ".signature")
+	if err != nil {
+		t.Fatalf("tokenIssuer 报错：%v", err)
+	}
+	if got != "https://idp.example.com/realms/orchard" {
+		t.Fatalf("issuer=%q", got)
+	}
+	if _, err := tokenIssuer("not-a-jwt"); err == nil {
+		t.Fatal("非 JWT 应当报错")
+	}
+}
+
+func TestOrganizationFromClaimsSingleOrganization(t *testing.T) {
+	orgID := uuid.New()
+	fake := &fakeTenants{org: tenant.Organization{ID: orgID, Code: "acme", Status: tenant.StatusActive}}
+	a := &Authenticator{enabled: true, tenants: fake}
+
+	org, err := a.organizationFromClaims(context.Background(), "https://idp/realms/orchard",
+		map[string]organizationClaim{"acme": {ID: "kc-org-1"}}, "", nil)
+	if err != nil {
+		t.Fatalf("organizationFromClaims 报错：%v", err)
+	}
+	if org.ID != orgID || fake.resolveCalls != 1 || fake.lastKC != "kc-org-1" || fake.lastAlias != "acme" {
+		t.Fatalf("解析结果不对：org=%+v fake=%+v", org, fake)
+	}
+}
+
+func TestOrganizationFromClaimsMultipleRequiresSelection(t *testing.T) {
+	fake := &fakeTenants{org: tenant.Organization{ID: uuid.New(), Code: "acme", Status: tenant.StatusActive}}
+	a := &Authenticator{enabled: true, tenants: fake}
+	claims := map[string]organizationClaim{
+		"acme": {ID: "kc-1"},
+		"beta": {ID: "kc-2"},
+	}
+	if _, err := a.organizationFromClaims(context.Background(), "iss", claims, "", nil); err == nil {
+		t.Fatal("多组织未选择应当报错")
+	}
+
+	ctx := metadata.NewIncomingContext(context.Background(), metadata.Pairs("x-organization-code", "beta"))
+	if _, err := a.organizationFromClaims(ctx, "iss", claims, "", nil); err != nil {
+		t.Fatalf("显式选择 beta 应当通过：%v", err)
+	}
+	if fake.lastAlias != "beta" || fake.lastKC != "kc-2" {
+		t.Fatalf("选择未传给 resolver：%+v", fake)
+	}
+}
+
+func TestOrganizationFromClaimsLegacyOrgIDs(t *testing.T) {
+	orgID := uuid.New()
+	fake := &fakeTenants{org: tenant.Organization{ID: orgID, Code: "devmaster-local", Status: tenant.StatusActive}}
+	a := &Authenticator{enabled: true, tenants: fake}
+
+	org, err := a.organizationFromClaims(context.Background(), "iss", nil, "", []string{orgID.String()})
+	if err != nil {
+		t.Fatalf("legacy 单 org 应当通过：%v", err)
+	}
+	if org.ID != orgID || fake.getCalls != 1 {
+		t.Fatalf("legacy 解析不对：org=%+v fake=%+v", org, fake)
+	}
+
+	if _, err := a.organizationFromClaims(context.Background(), "iss", nil, "", []string{orgID.String(), uuid.NewString()}); err == nil {
+		t.Fatal("legacy 多 org 未选择应当报错")
+	}
+	ctx := metadata.NewIncomingContext(context.Background(), metadata.Pairs("x-organization-id", orgID.String()))
+	if _, err := a.organizationFromClaims(ctx, "iss", nil, "", []string{orgID.String(), uuid.NewString()}); err != nil {
+		t.Fatalf("legacy 显式选择应当通过：%v", err)
 	}
 }

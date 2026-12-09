@@ -3,11 +3,13 @@ import { redirect } from "next/navigation";
 
 import {
   OIDC_CLIENT_ID,
+  OIDC_ISSUER,
   OIDC_REDIRECT_URI,
   decodeIdToken,
   tokenEndpoint,
   type TokenResponse,
 } from "@/lib/oidc";
+import { fetchTenantContext } from "@/lib/bff";
 import { newSession, writeSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -76,8 +78,40 @@ export async function GET(request: Request) {
   }
 
   const sub = claims.sub as string;
+  const issuer = claims.iss ?? OIDC_ISSUER;
   const name = claims.name ?? claims.preferred_username ?? sub;
-  const roles = claims.realm_access?.roles ?? [];
-  await writeSession(newSession(sub, name, claims.email ?? "", roles));
+
+  // 先查本地成员关系，再决定会话属于哪个组织。
+  // Keycloak 的 org claim 只说明"IdP 认为他在这个组织"；本地成员表才是授权依据。
+  let organizations;
+  try {
+    organizations = await fetchTenantContext(issuer, sub);
+  } catch (cause) {
+    fail(cause instanceof Error ? cause.message : "读取租户成员关系失败");
+  }
+  if (organizations.length === 0) {
+    fail("你还没有加入任何 devmaster 租户，请联系管理员开户");
+  }
+  if (organizations.length > 1) {
+    // 多组织：先写一个没有当前组织的会话，选完再定。
+    await writeSession(newSession({
+      sub,
+      issuer,
+      name,
+      email: claims.email ?? "",
+      organizations,
+    }));
+    redirect("/select-org");
+  }
+
+  const organization = organizations[0];
+  await writeSession(newSession({
+    sub,
+    issuer,
+    name,
+    email: claims.email ?? "",
+    organization,
+    organizations,
+  }));
   redirect("/");
 }

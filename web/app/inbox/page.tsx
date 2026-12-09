@@ -52,7 +52,7 @@ export default async function InboxPage({
   // 登录后自动把「我」的收件人键并进来：user:<anchor> 需要先用 sub 解析锚点，
   // 而 registry 只开 gRPC，所以这一步经过后端的签名端点。
   const session = await readSession();
-  const anchor = session ? await resolveAnchor(session.sub) : null;
+  const anchor = session ? await resolveAnchor(session.sub, session.issuer) : null;
   const extra = (params.recipient ?? "").trim();
   const candidates = [
     ...(anchor ? [`user:${anchor}`] : []),

@@ -52,6 +52,19 @@ func DB(t *testing.T) *database.DB {
 	return appDB
 }
 
+// Owner 返回 owner 连接，供测试准备控制面数据（组织/成员）。
+// 用 owner 是因为运行角色对控制面表只有 SELECT；不要用它跑业务断言。
+func Owner(t *testing.T) *sql.DB {
+	t.Helper()
+	Require(t)
+	db, err := sql.Open("pgx", ownerDSN())
+	if err != nil {
+		t.Fatalf("open owner connection: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	return db
+}
+
 // Cleanup 清空业务表。测试之间不共享状态，避免"单独跑通过、一起跑失败"。
 func Cleanup(t *testing.T) {
 	t.Helper()

@@ -11,6 +11,7 @@ export const OIDC_ISSUER = (process.env.DEVMASTER_OIDC_ISSUER ?? "http://127.0.0
   "",
 );
 export const OIDC_CLIENT_ID = process.env.DEVMASTER_OIDC_CLIENT_ID ?? "devmaster-web";
+export const OIDC_SCOPES = process.env.DEVMASTER_OIDC_SCOPES ?? "openid profile email";
 export const OIDC_REDIRECT_URI =
   process.env.DEVMASTER_OIDC_REDIRECT_URI ?? "http://127.0.0.1:3031/api/auth/callback";
 
@@ -81,6 +82,10 @@ export type IdTokenClaims = {
   // roles scope 带出来的 realm 角色。状态机守卫需要它（取消要 DEV_LEAD、
   // 代验 bug 也要 DEV_LEAD），所以必须从 id_token 里取，不能默认空。
   realm_access?: { roles?: string[] };
+  /** Keycloak Organizations：alias → {id}。 */
+  organization?: Record<string, { id?: string }>;
+  /** legacy devmaster realm 的本地组织 UUID 数组。 */
+  org_ids?: string[];
 };
 
 /**

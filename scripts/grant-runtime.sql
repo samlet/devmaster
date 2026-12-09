@@ -12,6 +12,12 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO devmaster_app;
 REVOKE DELETE ON outbox_events FROM devmaster_app;
 REVOKE DELETE ON inbox_events FROM devmaster_app;
 
+-- P1 控制面表：运行角色只读 organizations / organization_members（认证解析租户用），
+-- 其余控制面表一律不授。真正的 control 角色与 DSN 拆分见 docs/11 P2。
+REVOKE ALL ON organizations, organization_members,
+    organization_external_refs, organization_repos FROM devmaster_app;
+GRANT SELECT ON organizations, organization_members TO devmaster_app;
+
 -- 将来由迁移新建的表默认继承同样的授权。
 ALTER DEFAULT PRIVILEGES IN SCHEMA public
     GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO devmaster_app;

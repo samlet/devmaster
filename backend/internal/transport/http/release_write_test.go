@@ -201,3 +201,12 @@ func TestSubmitReleaseRejectsNonPost(t *testing.T) {
 		t.Fatalf("status=%d", recorder.Code)
 	}
 }
+
+// signLegacyForTest 只用于验证迁移期兼容分支，不代表新客户端应继续使用。
+func signLegacyForTest(secret, timestamp string, body []byte) string {
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(timestamp))
+	mac.Write([]byte("\n"))
+	mac.Write(body)
+	return hex.EncodeToString(mac.Sum(nil))
+}

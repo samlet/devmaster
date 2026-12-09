@@ -1,10 +1,10 @@
+import { backendGet } from "@/lib/bff";
 import Link from "next/link";
 
 import { Nav } from "../nav";
 
 export const dynamic = "force-dynamic";
 
-const API_URL = process.env.DEVMASTER_API_URL ?? "http://127.0.0.1:8291";
 
 type Product = { id: string; key: string; name: string };
 
@@ -45,7 +45,7 @@ const STATE_LABELS: Record<string, string> = {
 
 async function getJSON<T>(path: string): Promise<{ data?: T; error?: string }> {
   try {
-    const response = await fetch(`${API_URL}${path}`, { cache: "no-store" });
+    const response = await backendGet(path);
     if (!response.ok) {
       return { error: `后端返回 HTTP ${response.status}` };
     }

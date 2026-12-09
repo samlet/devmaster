@@ -1,3 +1,4 @@
+import { backendGet } from "@/lib/bff";
 import { Nav } from "./nav";
 
 export const dynamic = "force-dynamic";
@@ -17,11 +18,10 @@ type ProductList = {
   total: number;
 };
 
-const API_URL = process.env.DEVMASTER_API_URL ?? "http://127.0.0.1:8291";
 
 async function loadProducts(): Promise<{ data?: ProductList; error?: string }> {
   try {
-    const response = await fetch(`${API_URL}/api/products`, { cache: "no-store" });
+    const response = await backendGet("/api/products");
     if (!response.ok) {
       return { error: `后端返回 HTTP ${response.status}` };
     }

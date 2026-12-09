@@ -1,3 +1,4 @@
+import { backendGet } from "@/lib/bff";
 import Link from "next/link";
 
 import { Nav } from "../../nav";
@@ -13,7 +14,6 @@ import {
 
 export const dynamic = "force-dynamic";
 
-const API_URL = process.env.DEVMASTER_API_URL ?? "http://127.0.0.1:8291";
 
 type WorkItem = {
   id: string;
@@ -50,9 +50,7 @@ type Detail = {
 
 async function loadDetail(key: string): Promise<{ data?: Detail; error?: string }> {
   try {
-    const response = await fetch(`${API_URL}/api/work-items/${encodeURIComponent(key)}`, {
-      cache: "no-store",
-    });
+    const response = await backendGet(`/api/work-items/${encodeURIComponent(key)}`);
     if (response.status === 404) {
       return { error: `找不到工作项 ${key}` };
     }

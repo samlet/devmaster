@@ -15,7 +15,23 @@ export async function Nav() {
       {" · "}
       {session ? (
         <>
-          <span title={session.sub}>{session.name}</span> · <a href="/api/auth/logout">登出</a>
+          <span title={session.sub}>{session.name}</span>
+          {session.organizationCode ? (
+            <>
+              {" · "}
+              <span title={session.organizationId}>
+                {session.organizationName || session.organizationCode}
+              </span>
+              {session.organizations.length > 1 ? (
+                <>
+                  {" · "}
+                  <Link href="/select-org">切换组织</Link>
+                </>
+              ) : null}
+            </>
+          ) : null}
+          {" · "}
+          <a href="/api/auth/logout">登出</a>
         </>
       ) : (
         <Link href="/login">登录</Link>

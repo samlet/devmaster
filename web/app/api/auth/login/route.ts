@@ -7,12 +7,13 @@ import {
   DEV_DEFAULT_SUBJECT,
   OIDC_CLIENT_ID,
   OIDC_REDIRECT_URI,
+  OIDC_SCOPES,
   authorizationEndpoint,
   codeChallenge,
   quickLoginAvailable,
   randomToken,
 } from "@/lib/oidc";
-import { newSession, writeSession } from "@/lib/session";
+import { newSession, writeSession, type SessionOrganization } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +32,21 @@ export async function GET(request: Request) {
       if (!account) {
         redirect(`/login?error=${encodeURIComponent("未知的快速登录账号")}`);
       }
-      await writeSession(newSession(account.sub, account.name, "", [...account.roles]));
+      const organization: SessionOrganization = {
+        id: "00000000-0000-0000-0000-000000000001",
+        code: "devmaster-local",
+        name: "Devmaster Local",
+        status: "ACTIVE",
+        roles: [...account.roles],
+      };
+      await writeSession(newSession({
+        sub: account.sub,
+        issuer: "quick",
+        name: account.name,
+        email: "",
+        organization,
+        organizations: [organization],
+      }));
       redirect("/");
     }
   }
@@ -40,7 +55,21 @@ export async function GET(request: Request) {
   // 它只在显式设置 DEVMASTER_AUTH_MODE=dev 时生效，默认走 oidc。
   if (AUTH_MODE === "dev") {
     const subject = (url.searchParams.get("subject") ?? DEV_DEFAULT_SUBJECT).trim() || DEV_DEFAULT_SUBJECT;
-    await writeSession(newSession(subject, subject, "", ["DEV_ADMIN"]));
+    const organization: SessionOrganization = {
+      id: "00000000-0000-0000-0000-000000000001",
+      code: "devmaster-local",
+      name: "Devmaster Local",
+      status: "ACTIVE",
+      roles: ["DEV_ADMIN"],
+    };
+    await writeSession(newSession({
+      sub: subject,
+      issuer: "dev",
+      name: subject,
+      email: "",
+      organization,
+      organizations: [organization],
+    }));
     redirect("/");
   }
 
@@ -53,7 +82,7 @@ export async function GET(request: Request) {
   const authorize = new URL(authorizationEndpoint);
   authorize.searchParams.set("client_id", OIDC_CLIENT_ID);
   authorize.searchParams.set("response_type", "code");
-  authorize.searchParams.set("scope", "openid profile email");
+  authorize.searchParams.set("scope", OIDC_SCOPES);
   authorize.searchParams.set("redirect_uri", OIDC_REDIRECT_URI);
   authorize.searchParams.set("state", state);
   authorize.searchParams.set("code_challenge", codeChallenge(verifier));

@@ -10,6 +10,7 @@
 package http
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -29,6 +30,7 @@ import (
 	giteaapp "github.com/xiaofeiwu/devmaster/backend/internal/gitea/application"
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/apperr"
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/observability"
+	"github.com/xiaofeiwu/devmaster/backend/internal/platform/tenant"
 	"github.com/xiaofeiwu/devmaster/backend/internal/product/application"
 	"github.com/xiaofeiwu/devmaster/backend/internal/product/domain"
 	reportapp "github.com/xiaofeiwu/devmaster/backend/internal/report/application"
@@ -132,6 +134,8 @@ type ConsoleDeps struct {
 	WorkItems WorkItemWriter
 	WorkLogs  WorkLogStore
 	Subjects  SubjectResolver
+	// Tenants 是登录/切换组织用的控制面读取器；未接入时 auth context 返回 503。
+	Tenants   *tenant.Store
 	BFFSecret string
 }
 
@@ -161,6 +165,7 @@ type Server struct {
 	productsW   ProductWriter
 	versionsW   VersionWriter
 	subjects    SubjectResolver
+	tenants     *tenant.Store
 	bffSecret   string
 	reports     ReportReader
 	gitea       GiteaInbound
@@ -188,6 +193,7 @@ func NewServer(products ProductReader, workItems WorkItemReader, sprints SprintR
 		productsW:             console.Products,
 		versionsW:             console.Versions,
 		subjects:              console.Subjects,
+		tenants:               console.Tenants,
 		bffSecret:             console.BFFSecret,
 		reports:               reports,
 		gitea:                 giteaInbound,
@@ -204,6 +210,7 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/healthz", s.health)
 	mux.Handle("/metrics", s.metrics.Handler())
+	mux.HandleFunc("POST /api/auth/context", s.handleAuthContext)
 	mux.HandleFunc("/api/products", s.handleProducts)
 	mux.HandleFunc("/api/work-items", s.handleWorkItems)
 	mux.HandleFunc("POST /api/work-items", s.handleCreateWorkItem)
@@ -235,7 +242,98 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/reports/team-load", s.handleTeamLoad)
 	mux.HandleFunc("/api/reports/cfd", s.handleCFD)
 	mux.HandleFunc("/integrations/gitea/webhook", s.handleGiteaWebhook)
-	return cors(mux)
+	return cors(s.bffGuard(mux))
+}
+
+// bffGuard 让所有 /api/* 都经过 BFF 签名校验，读面不再裸奔。
+//
+// 写 handler 内部仍会再校验一次（它们直接读 body），这里是统一入口：
+// - 读面：以前完全没签名，SaaS 下不能再靠"只监听 loopback"兜底；
+// - 写面：body 读取后重置，handler 照常解析；
+// - OPTIONS 交给 cors 处理，预检不带签名。
+func (s *Server) bffGuard(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasPrefix(r.URL.Path, "/api/") || r.Method == http.MethodOptions {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if strings.TrimSpace(s.bffSecret) == "" {
+			http.Error(w, "bff is not configured", http.StatusServiceUnavailable)
+			return
+		}
+		body, err := io.ReadAll(io.LimitReader(r.Body, 8<<20))
+		if err != nil {
+			http.Error(w, "read body failed", http.StatusBadRequest)
+			return
+		}
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		if !s.validBFFSignature(r, body) {
+			http.Error(w, "invalid bff signature", http.StatusUnauthorized)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// handleAuthContext 是登录/切换组织的控制面读取端点：
+// 只返回 (issuer, subject) 在本地登记的有效成员关系，不返回 token。
+func (s *Server) handleAuthContext(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	body, err := io.ReadAll(io.LimitReader(r.Body, 32<<10))
+	if err != nil {
+		http.Error(w, "read body failed", http.StatusBadRequest)
+		return
+	}
+	if !s.validBFFSignature(r, body) {
+		http.Error(w, "invalid bff signature", http.StatusUnauthorized)
+		return
+	}
+	if s.tenants == nil {
+		http.Error(w, "tenant resolver is not configured", http.StatusServiceUnavailable)
+		return
+	}
+	var payload struct {
+		Issuer  string `json:"issuer"`
+		Subject string `json:"subject"`
+	}
+	if err := json.Unmarshal(body, &payload); err != nil {
+		http.Error(w, "invalid json body", http.StatusBadRequest)
+		return
+	}
+	payload.Issuer = strings.TrimSpace(payload.Issuer)
+	payload.Subject = strings.TrimSpace(payload.Subject)
+	if payload.Issuer == "" || payload.Subject == "" {
+		http.Error(w, "issuer and subject are required", http.StatusBadRequest)
+		return
+	}
+	memberships, err := s.tenants.ListMemberships(r.Context(), payload.Issuer, payload.Subject)
+	if err != nil {
+		s.logger.Error("list tenant memberships failed", slog.String("error", err.Error()))
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	type organizationView struct {
+		ID     string   `json:"id"`
+		Code   string   `json:"code"`
+		Name   string   `json:"name"`
+		Status string   `json:"status"`
+		Roles  []string `json:"roles"`
+	}
+	items := make([]organizationView, 0, len(memberships))
+	for _, membership := range memberships {
+		items = append(items, organizationView{
+			ID:     membership.Organization.ID.String(),
+			Code:   membership.Organization.Code,
+			Name:   membership.Organization.Name,
+			Status: membership.Organization.Status,
+			Roles:  membership.Roles,
+		})
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"organizations": items})
 }
 
 type productView struct {
@@ -505,13 +603,25 @@ func (s *Server) handleProducts(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) organizationFrom(r *http.Request) (uuid.UUID, error) {
+	// P1 起：BFF 把组织放进签名覆盖的 header（X-BFF-Organization）。
+	if values := r.Header.Values("X-BFF-Organization"); len(values) > 0 {
+		raw := strings.TrimSpace(values[0])
+		if raw == "" {
+			if s.defaultOrganizationID != uuid.Nil {
+				return s.defaultOrganizationID, nil
+			}
+			return uuid.Nil, errors.New("missing X-BFF-Organization")
+		}
+		return uuid.Parse(raw)
+	}
+	// 兼容旧调用/本地直连；生产 auth 开启时没有 defaultOrganizationID，会失败。
 	if raw := strings.TrimSpace(r.Header.Get("X-Organization-Id")); raw != "" {
 		return uuid.Parse(raw)
 	}
 	if s.defaultOrganizationID != uuid.Nil {
 		return s.defaultOrganizationID, nil
 	}
-	return uuid.Nil, errors.New("missing X-Organization-Id")
+	return uuid.Nil, errors.New("missing X-BFF-Organization")
 }
 
 // cors 只放行本机控制台。生产必须显式配置来源，不能用通配。
@@ -525,8 +635,9 @@ func cors(next http.Handler) http.Handler {
 		if allowed[origin] {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Set("Vary", "Origin")
-			w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Organization-Id")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers",
+				"Content-Type, X-BFF-Timestamp, X-BFF-Signature, X-BFF-Organization, X-Organization-Id")
 		}
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
@@ -1481,7 +1592,8 @@ func (s *Server) handleSubmitRelease(w http.ResponseWriter, r *http.Request) {
 // 未配置密钥时一律拒绝：写端点不能有「没配就放行」的降级，
 // 那是把一次配置遗漏变成永久后门。
 func (s *Server) validBFFSignature(r *http.Request, body []byte) bool {
-	if strings.TrimSpace(s.bffSecret) == "" {
+	secret := strings.TrimSpace(s.bffSecret)
+	if secret == "" {
 		return false
 	}
 	timestamp := strings.TrimSpace(r.Header.Get("X-BFF-Timestamp"))
@@ -1490,19 +1602,46 @@ func (s *Server) validBFFSignature(r *http.Request, body []byte) bool {
 	if err != nil {
 		return false
 	}
-	// 5 分钟窗口：写请求的重放代价比读大得多，时间戳进签名防篡改。
+	// 5 分钟窗口：重放代价比读大得多，时间戳进签名防篡改。
 	if delta := time.Since(time.Unix(unix, 0)); delta > 5*time.Minute || delta < -5*time.Minute {
 		return false
 	}
-	mac := hmac.New(sha256.New, []byte(s.bffSecret))
-	mac.Write([]byte(timestamp))
-	mac.Write([]byte("\n"))
-	mac.Write(body)
 	provided, err := hex.DecodeString(signature)
 	if err != nil || len(provided) == 0 {
 		return false
 	}
+
+	// 新格式：组织也在签名里。header 存在（即使值为空）就按新格式验；
+	// 这样登录前的 /api/auth/context 可以带空组织，但仍然走 v2。
+	if values := r.Header.Values("X-BFF-Organization"); len(values) > 0 {
+		expected, decodeErr := hex.DecodeString(
+			bffSignature(secret, timestamp, r.Method, r.URL.Path, r.URL.RawQuery, body, values[0]))
+		if decodeErr != nil {
+			return false
+		}
+		return hmac.Equal(provided, expected)
+	}
+
+	// 旧格式只在开发态兼容（测试/直连）。生产 defaultOrganizationID 为 nil，
+	// 没有签名组织的请求一律拒绝，避免“身份在签名里、租户在签名外”。
+	if s.defaultOrganizationID == uuid.Nil {
+		return false
+	}
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(timestamp))
+	mac.Write([]byte("\n"))
+	mac.Write(body)
 	return hmac.Equal(mac.Sum(nil), provided)
+}
+
+func bffSignature(secret, timestamp, method, path, query string, body []byte, organization string) string {
+	sum := sha256.Sum256(body)
+	message := strings.Join([]string{
+		timestamp, method, path, query, hex.EncodeToString(sum[:]), organization,
+	}, "\n")
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(message))
+	return hex.EncodeToString(mac.Sum(nil))
 }
 
 // writeAppError 把领域错误翻译成 HTTP 状态码，语义与 gRPC 面一致。

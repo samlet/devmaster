@@ -69,7 +69,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
               : undefined,
           query:
             action === "remove-items"
-              ? { item_keys: keys.join(","), actor: session!.sub }
+              ? new URLSearchParams({ item_keys: keys.join(","), actor: session!.sub }).toString()
               : undefined,
         });
         success = action === "add-items" ? "已加入范围" : "已移出范围";

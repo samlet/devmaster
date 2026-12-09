@@ -25,6 +25,7 @@ import (
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/logging"
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/observability"
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/subjectregistry"
+	"github.com/xiaofeiwu/devmaster/backend/internal/platform/tenant"
 	productpostgres "github.com/xiaofeiwu/devmaster/backend/internal/product/adapter/postgres"
 	"github.com/xiaofeiwu/devmaster/backend/internal/product/application"
 	reportpostgres "github.com/xiaofeiwu/devmaster/backend/internal/report/adapter/postgres"
@@ -75,6 +76,8 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	tenants := tenant.NewStore(db)
+	authenticator.WithTenantResolver(tenants)
 
 	metrics := observability.NewMetrics()
 	productService := application.NewService(productpostgres.NewRepository(db))
@@ -145,6 +148,7 @@ func run() error {
 			Products:  productService,
 			Versions:  versionService,
 			Subjects:  subjects,
+			Tenants:   tenants,
 			BFFSecret: cfg.Integrations.BFFSharedSecret,
 		}).Handler(),
 	}

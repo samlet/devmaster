@@ -1,3 +1,4 @@
+import { backendGet } from "@/lib/bff";
 import { Nav } from "../nav";
 import { DraggableBoard } from "./draggable-board";
 
@@ -40,7 +41,6 @@ type Board = {
   columns: BoardColumn[];
 };
 
-const API_URL = process.env.DEVMASTER_API_URL ?? "http://127.0.0.1:8291";
 
 const COLUMN_LABELS: Record<string, string> = {
   TODO: "待办",
@@ -59,7 +59,7 @@ const TYPE_LABELS: Record<string, string> = {
 
 async function getJSON<T>(path: string): Promise<{ data?: T; error?: string }> {
   try {
-    const response = await fetch(`${API_URL}${path}`, { cache: "no-store" });
+    const response = await backendGet(path);
     if (!response.ok) {
       return { error: `后端返回 HTTP ${response.status}` };
     }

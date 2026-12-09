@@ -153,6 +153,10 @@ def main() -> int:
     for table in sorted(tables.values(), key=lambda item: item.name):
         if table.has_org:
             if not table.rls:
+                if table.name in GLOBAL_TABLES:
+                    # 控制面表可以有 organization_id（如成员关系），但没有 RLS；
+                    # 它们由控制面角色/连接访问，不能混进业务表口径。
+                    continue
                 if table.name in KNOWN_RLS_EXCEPTIONS:
                     item = f"{table.name}: RLS 未开（{KNOWN_RLS_EXCEPTIONS[table.name]}）"
                     known.append(item)

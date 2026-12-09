@@ -64,15 +64,49 @@ type LoggingConfig struct {
 	Format string `yaml:"format"` // text / json
 }
 
+type AuthIssuerConfig struct {
+	Issuer   string `yaml:"issuer"`
+	Audience string `yaml:"audience"`
+	// Organizations=true 表示该 issuer 用 Keycloak Organizations 的
+	// organization claim（alias → {id}），而不是 legacy org_ids。
+	Organizations bool `yaml:"organizations"`
+	// Legacy 仅用于迁移期识别 devmaster realm 的 org_ids 声明。
+	Legacy bool `yaml:"legacy"`
+}
+
 type AuthConfig struct {
 	// Enabled=false 只允许在 development/test 下使用：拦截器注入 demo 主体。
 	// 生产环境启动即拒绝 —— 否则"忘记开鉴权"会变成一个静默的越权入口。
-	Enabled            bool     `yaml:"enabled"`
-	Issuer             string   `yaml:"issuer"`
-	Audience           string   `yaml:"audience"`
-	DemoSubject        string   `yaml:"demo_subject"`
-	DemoOrganizationID string   `yaml:"demo_organization_id"`
-	DemoRoles          []string `yaml:"demo_roles"`
+	Enabled  bool   `yaml:"enabled"`
+	Issuer   string `yaml:"issuer"`
+	Audience string `yaml:"audience"`
+	// Issuers 是 P1 起的签发方列表。为空时回退到 Issuer/Audience 单签发方，
+	// 保证本地与既有部署不受影响。
+	Issuers            []AuthIssuerConfig `yaml:"issuers"`
+	DemoSubject        string             `yaml:"demo_subject"`
+	DemoOrganizationID string             `yaml:"demo_organization_id"`
+	DemoRoles          []string           `yaml:"demo_roles"`
+}
+
+// EffectiveIssuers 返回实际生效的签发方列表；单 issuer 配置视为 legacy。
+func (c AuthConfig) EffectiveIssuers() []AuthIssuerConfig {
+	if len(c.Issuers) > 0 {
+		return c.Issuers
+	}
+	if strings.TrimSpace(c.Issuer) != "" {
+		return []AuthIssuerConfig{{Issuer: c.Issuer, Audience: c.Audience, Legacy: true}}
+	}
+	return nil
+}
+
+// PrimaryIssuer 是迁移期给 subject-registry 等单 issuer 调用方用的默认值。
+// 请求路径上必须使用 token 的实际 issuer，不能用它替代。
+func (c AuthConfig) PrimaryIssuer() string {
+	issuers := c.EffectiveIssuers()
+	if len(issuers) == 0 {
+		return ""
+	}
+	return issuers[0].Issuer
 }
 
 type NATSConfig struct {
@@ -197,7 +231,7 @@ func Default() Config {
 		Logging: LoggingConfig{Level: "info", Format: "text"},
 		Auth: AuthConfig{
 			Enabled:            false,
-			Issuer:             "http://127.0.0.1:8180/realms/devmaster",
+			Issuer:             "http://127.0.0.1:18281/realms/devmaster",
 			Audience:           "devmaster-service",
 			DemoSubject:        "local-dev",
 			DemoOrganizationID: "00000000-0000-0000-0000-000000000001",
@@ -355,8 +389,14 @@ func (c Config) Validate() error {
 		if !c.Auth.Enabled {
 			return errors.New("auth.enabled must be true in production")
 		}
-		if strings.TrimSpace(c.Auth.Issuer) == "" || strings.TrimSpace(c.Auth.Audience) == "" {
-			return errors.New("auth.issuer and auth.audience are required in production")
+		issuers := c.Auth.EffectiveIssuers()
+		if len(issuers) == 0 {
+			return errors.New("auth.issuers (or auth.issuer/audience) are required in production")
+		}
+		for idx, issuer := range issuers {
+			if strings.TrimSpace(issuer.Issuer) == "" || strings.TrimSpace(issuer.Audience) == "" {
+				return fmt.Errorf("auth.issuers[%d]: issuer and audience are required", idx)
+			}
 		}
 		// 发布证据是审计事实：生产环境关掉存证等于发布链缺一环。
 		if !c.Artifact.Enabled {
