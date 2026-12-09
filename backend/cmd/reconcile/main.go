@@ -17,6 +17,7 @@ import (
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/config"
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/database"
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/logging"
+	"github.com/xiaofeiwu/devmaster/backend/internal/platform/tenant"
 	workitempostgres "github.com/xiaofeiwu/devmaster/backend/internal/workitem/adapter/postgres"
 	workitemapplication "github.com/xiaofeiwu/devmaster/backend/internal/workitem/application"
 	workitemdomain "github.com/xiaofeiwu/devmaster/backend/internal/workitem/domain"
@@ -31,15 +32,14 @@ func main() {
 
 func run() error {
 	configPath := flag.String("config", "", "path to YAML configuration file")
-	organizationID := flag.String("organization-id", "", "organization to reconcile")
+	organizationID := flag.String("organization-id", "", "organization to reconcile; required unless -all-active")
+	allActive := flag.Bool("all-active", false, "run for every ACTIVE organization")
 	flag.Parse()
-
-	if *organizationID == "" {
-		return fmt.Errorf("-organization-id is required（RLS 下不能跨组织扫描）")
+	if *allActive && *organizationID != "" {
+		return fmt.Errorf("-all-active and -organization-id are mutually exclusive")
 	}
-	orgID, err := uuid.Parse(*organizationID)
-	if err != nil {
-		return fmt.Errorf("organization-id: %w", err)
+	if !*allActive && *organizationID == "" {
+		return fmt.Errorf("-organization-id or -all-active is required（RLS 下不能跨组织扫描）")
 	}
 
 	cfg, err := config.Load(firstNonEmpty(*configPath, os.Getenv("DEVMASTER_CONFIG_FILE")))
@@ -50,16 +50,42 @@ func run() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 
-	db, err := database.Open(ctx, cfg.Database, logger)
+	db, err := database.OpenDSN(ctx, cfg.Database.RuntimeDSN(),
+		cfg.Database.MaxOpenConns, cfg.Database.MaxIdleConns, cfg.Database.ConnMaxLifetime, logger)
 	if err != nil {
 		return err
 	}
 	defer db.Close()
+	service := workitemapplication.NewService(workitempostgres.NewRepository(db))
 
-	repo := workitempostgres.NewRepository(db)
-	service := workitemapplication.NewService(repo)
+	if !*allActive {
+		orgID, err := uuid.Parse(*organizationID)
+		if err != nil {
+			return fmt.Errorf("organization-id: %w", err)
+		}
+		return runOrg(ctx, service, orgID)
+	}
+
+	controlDB, err := database.OpenDSN(ctx, cfg.Database.ControlDSN(),
+		cfg.Database.MaxOpenConns, cfg.Database.MaxIdleConns, cfg.Database.ConnMaxLifetime, logger)
+	if err != nil {
+		return err
+	}
+	defer controlDB.Close()
+	organizations, err := tenant.NewStore(controlDB).ListActiveOrganizations(ctx)
+	if err != nil {
+		return err
+	}
+	for _, org := range organizations {
+		if err := runOrg(ctx, service, org.ID); err != nil {
+			return fmt.Errorf("organization %s: %w", org.Code, err)
+		}
+	}
+	return nil
+}
+
+func runOrg(ctx context.Context, service *workitemapplication.Service, orgID uuid.UUID) error {
 	actor := workitemapplication.Actor{Subject: "reconcile", OrganizationID: orgID}
-
 	checked := 0
 	mismatches := 0
 	for offset := 0; ; offset += 200 {
@@ -89,7 +115,7 @@ func run() error {
 		}
 	}
 
-	fmt.Printf("对账完成：检查 %d 条，不一致 %d 条\n", checked, mismatches)
+	fmt.Printf("org %s 对账完成：检查 %d 条，不一致 %d 条\n", orgID, checked, mismatches)
 	if mismatches > 0 {
 		return fmt.Errorf("%d work items drifted from their event log", mismatches)
 	}

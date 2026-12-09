@@ -16,6 +16,7 @@ import (
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/config"
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/database"
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/logging"
+	"github.com/xiaofeiwu/devmaster/backend/internal/platform/tenant"
 	sprintpostgres "github.com/xiaofeiwu/devmaster/backend/internal/sprint/adapter/postgres"
 	sprintapp "github.com/xiaofeiwu/devmaster/backend/internal/sprint/application"
 )
@@ -29,16 +30,16 @@ func main() {
 
 func run() error {
 	configPath := flag.String("config", "", "path to YAML configuration file")
-	organizationID := flag.String("organization-id", "", "organization to snapshot")
+	organizationID := flag.String("organization-id", "", "organization to snapshot; required unless -all-active")
+	allActive := flag.Bool("all-active", false, "run for every ACTIVE organization")
 	flag.Parse()
+	if *allActive && *organizationID != "" {
+		return fmt.Errorf("-all-active and -organization-id are mutually exclusive")
+	}
+	if !*allActive && *organizationID == "" {
+		return fmt.Errorf("-organization-id or -all-active is required（RLS 下不能跨组织扫描）")
+	}
 
-	if *organizationID == "" {
-		return fmt.Errorf("-organization-id is required（RLS 下不能跨组织扫描）")
-	}
-	orgID, err := uuid.Parse(*organizationID)
-	if err != nil {
-		return fmt.Errorf("organization-id: %w", err)
-	}
 	cfg, err := config.Load(firstNonEmpty(*configPath, os.Getenv("DEVMASTER_CONFIG_FILE")))
 	if err != nil {
 		return err
@@ -47,24 +48,52 @@ func run() error {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 
-	db, err := database.Open(ctx, cfg.Database, logger)
+	db, err := database.OpenDSN(ctx, cfg.Database.RuntimeDSN(),
+		cfg.Database.MaxOpenConns, cfg.Database.MaxIdleConns, cfg.Database.ConnMaxLifetime, logger)
 	if err != nil {
 		return err
 	}
 	defer db.Close()
-
 	service := sprintapp.NewService(sprintpostgres.NewRepository(db))
+
+	if !*allActive {
+		orgID, err := uuid.Parse(*organizationID)
+		if err != nil {
+			return fmt.Errorf("organization-id: %w", err)
+		}
+		return runOrg(ctx, service, orgID)
+	}
+
+	controlDB, err := database.OpenDSN(ctx, cfg.Database.ControlDSN(),
+		cfg.Database.MaxOpenConns, cfg.Database.MaxIdleConns, cfg.Database.ConnMaxLifetime, logger)
+	if err != nil {
+		return err
+	}
+	defer controlDB.Close()
+	organizations, err := tenant.NewStore(controlDB).ListActiveOrganizations(ctx)
+	if err != nil {
+		return err
+	}
+	for _, org := range organizations {
+		if err := runOrg(ctx, service, org.ID); err != nil {
+			return fmt.Errorf("organization %s: %w", org.Code, err)
+		}
+	}
+	return nil
+}
+
+func runOrg(ctx context.Context, service *sprintapp.Service, orgID uuid.UUID) error {
 	actor := sprintapp.Actor{Subject: "snapshot", OrganizationID: orgID}
 	points, err := service.SnapshotActive(ctx, actor)
 	if err != nil {
 		return err
 	}
 	for _, point := range points {
-		fmt.Printf("sprint %s：范围 %d / 完成 %d / 剩余 %d（%s）\n",
-			point.SprintID, point.ScopePoints, point.CompletedPoints, point.RemainingPoints,
+		fmt.Printf("org %s sprint %s：范围 %d / 完成 %d / 剩余 %d（%s）\n",
+			orgID, point.SprintID, point.ScopePoints, point.CompletedPoints, point.RemainingPoints,
 			point.Date.Format("2006-01-02"))
 	}
-	fmt.Printf("快照完成：%d 个进行中冲刺\n", len(points))
+	fmt.Printf("org %s 快照完成：%d 个进行中冲刺\n", orgID, len(points))
 	return nil
 }
 

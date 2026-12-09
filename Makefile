@@ -41,7 +41,9 @@ help:
 	@echo "make seed-check       校验数据包结构（不连库）"
 	@echo "make seed-dataset     导入数据包（幂等，默认 m1-smoke）"
 	@echo "make reconcile        事件折叠对账（需 ORGANIZATION_ID）"
+	@echo "make reconcile-all    对所有 ACTIVE 组织逐租户对账"
 	@echo "make snapshot         给进行中冲刺写当天燃尽快照"
+	@echo "make snapshot-all     对所有 ACTIVE 组织逐租户写快照"
 	@echo "make approver-bootstrap 发布发布审批流程定义到 approver"
 	@echo "make gitea-reconcile  Gitea 提交对账（补齐 webhook 漏关联）"
 	@echo "make version-gate     部署前置校验（PRODUCT/VERSION）"
@@ -184,8 +186,14 @@ seed-dataset:
 reconcile:
 	cd backend && go run ./cmd/reconcile -organization-id $(ORGANIZATION_ID) -config configs/local.example.yaml
 
+reconcile-all:
+	cd backend && go run ./cmd/reconcile -all-active -config configs/local.example.yaml
+
 snapshot:
 	cd backend && go run ./cmd/snapshot -organization-id $(ORGANIZATION_ID) -config configs/local.example.yaml
+
+snapshot-all:
+	cd backend && go run ./cmd/snapshot -all-active -config configs/local.example.yaml
 
 approver-bootstrap:
 	./scripts/approver-bootstrap.sh
