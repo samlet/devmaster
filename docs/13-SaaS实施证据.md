@@ -56,7 +56,7 @@ make saas-acceptance   # 需 platform/owner/runtime 环境变量
 - outbox/inbox：app 无 GUC 0 行；relay 可跨租户读 outbox；app UPDATE outbox 42501；relay 读 inbox 42501。
 - server 以 runtime+control 双 DSN 启动；relay 以 relay 角色启动；平台 listener 健康检查通过。
 
-### 2.1 Cloud Pivot 客户端真实联验
+### 2.1 Cloud Pivot 客户端真实联验（cloud-pivot `43c2c85`）
 
 用 Cloud Pivot 仓 `internal/sharedtenant.Client` 直连 devmaster 平台面（自签 TLS）跑通：
 
@@ -65,6 +65,8 @@ provision（真实 Cloud Pivot 客户端）→ 重放 Replayed=true 同 org
 → suspend /suspend → resume /resume
 → export 返回 counts + generatedAt + digest/bytes
 ```
+
+测试代码在 cloud-pivot `internal/sharedtenant/devmaster_live_test.go`，需 `DEVMASTER_PLATFORM_URL/TOKEN`，默认跳过。
 
 为兼容 Cloud Pivot 最小契约，devmaster 平台面补了：
 - 请求无 `code` 时从 `tenantRef` 派生（`tenant_<uuid>` → `tenant-<uuid>`）；
