@@ -137,14 +137,22 @@ github.com/xiaofeiwu/subject-registry  => ../../../portals/subject-registry
 
 ## 本仓的租户键
 
-**单部署,无 SaaS 租户维度。**
+**当前是单部署的组织级隔离,正在升级为 SaaS 共享租户;方案与分期见
+[docs/11](docs/11-SaaS共享租户与RLS改造方案.md)。**
 
-- 认证用 devmaster realm 的 JWT(`Auth.Issuer`)。
+- 认证用 OIDC JWT(`Auth.Issuer`)。本地是 devmaster realm;SaaS 目标是
+  orchard Organizations(D1)。
 - 人身份:验签后的 `sub` 去 subject-registry 查锚点,
-  **必须带与登记时相同的 issuer**(`SubjectIssuer = cfg.Auth.Issuer`)。
+  **必须带与登记时相同的 issuer**(`SubjectIssuer` 应取 token 的 issuer,不能写死配置)。
+- **RLS 已存在**:当前 16 张表 `ENABLE` + `FORCE ROW LEVEL SECURITY`,
+  策略读 `app.organization_id`;运行时角色 `devmaster_app` 非 owner、非 superuser、
+  `NOBYPASSRLS`。
+- **SaaS 控制面还没建**:没有 `organizations` 表、成员关系、生命周期、平台开户/停用/导出 API。
+  不要把当前的组织隔离当成已完成的多租户。
+- 租户键:RLS 用 `organization_id`(uuid);跨系统用 `organizations.code`;
+  人身份仍跨租户全局。
 - `recipientForApprover` 依次用 `approver` 与 `keycloak` 两个 source 查同一字符串——
   这是两套命名空间,只有 keycloak 来源需要 issuer。
-- 无 RLS、无租户列:它是发布/版本管理服务,不是多租户业务域。
 
 ## 红线
 
@@ -153,6 +161,7 @@ github.com/xiaofeiwu/subject-registry  => ../../../portals/subject-registry
    `(source_system, external_id)`;把 tenant 拼进去,同一个人在不同租户里会变成两个锚点。
 3. **不要把本地 id 冒充 OIDC sub。** 本地 id 用 `MANUAL` 登记且不带 issuer。
 4. **租户声明必须与成员关系交叉校验**,不能只信 claim,也不能只查成员表。
+   当前 auth 仍只信 claim(P1 补 `organization_members`),这条在 P1 前属于已知缺口。
 5. **跨租户读取必须显式标注**,并在审计脚本的排除清单里登记理由。
 
 ### 本仓特有的坑

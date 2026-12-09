@@ -14,7 +14,8 @@ HTTP_PORT ?= 8291
 
 .PHONY: web-env status up down restart help tools proto proto-check db-create migrate migrate-test migrate-status \
         run relay worker consumer dev web-install web-dev web-build web-check \
-        seed-check seed-dataset reconcile snapshot report-snapshot gitea-reconcile approver-bootstrap version-gate test-version-gate perf-baseline test test-integration lint build check clean
+        seed-check seed-dataset reconcile snapshot report-snapshot gitea-reconcile approver-bootstrap version-gate test-version-gate perf-baseline test test-integration lint build check clean \
+        tenancy-inventory
 
 help:
 	@echo "make tools            检查 go / buf / atlas"
@@ -52,6 +53,7 @@ help:
 	@echo "make lint             go vet + buf lint"
 	@echo "make build            编译全部进程"
 	@echo "make check            lint + test（提交前跑这个）"
+	@echo "make tenancy-inventory SaaS 租户/RLS 结构清单（只读）"
 
 tools:
 	@command -v go >/dev/null || (echo "go not found" && exit 1)
@@ -81,6 +83,9 @@ migrate-test: db-create
 
 migrate-status:
 	atlas migrate status --dir "file://$(MIGRATIONS_DIR)" --url "$(ATLAS_URL)"
+
+tenancy-inventory:
+	python3 scripts/check_saas_tenancy_inventory.py --database-url $(DB_NAME)
 
 status:
 	./scripts/dev-stack.sh status
