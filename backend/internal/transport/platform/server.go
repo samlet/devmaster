@@ -37,6 +37,9 @@ func (s *Server) WithExporter(exporter *tenant.Exporter) *Server {
 
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /platform/v1/health", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]any{"status": "ok"})
+	})
 	mux.HandleFunc("POST /platform/v1/tenants", s.handleProvision)
 	mux.HandleFunc("POST /platform/v1/tenants/{ref}/deactivate", s.handleDeactivate)
 	mux.HandleFunc("POST /platform/v1/tenants/{ref}/resume", s.handleResume)
