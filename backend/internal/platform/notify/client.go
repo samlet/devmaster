@@ -30,7 +30,8 @@ type Recipient struct {
 
 type Intent struct {
 	IntentID   string            `json:"intent_id"`
-	Tenant     string            `json:"tenant"`
+	Tenant     string            `json:"tenant"`               // 接入方命名空间（devmaster）
+	TenantRef  string            `json:"tenant_ref,omitempty"` // SaaS 租户键；与 Tenant 不是一回事
 	Template   string            `json:"template"`
 	Category   string            `json:"category"`
 	Recipient  Recipient         `json:"recipient"`
@@ -92,6 +93,7 @@ func (c *Client) Publish(ctx context.Context, intent Intent) error {
 type Target struct {
 	VersionID   string
 	Version     string
+	TenantRef   string
 	RecipientID string
 }
 
@@ -100,7 +102,8 @@ func (c *Client) ReleaseFailed(ctx context.Context, target Target, reason string
 		Template:  "release.failed",
 		Category:  "transactional",
 		Recipient: Recipient{RecipientID: target.RecipientID},
-		DedupeKey: "devmaster:release:" + target.VersionID + ":failed:" + target.RecipientID,
+		TenantRef: target.TenantRef,
+		DedupeKey: "devmaster:release:" + target.TenantRef + ":" + target.VersionID + ":failed:" + target.RecipientID,
 		Params: map[string]any{
 			"version": target.Version, "version_id": target.VersionID, "reason": reason,
 		},
@@ -113,6 +116,7 @@ func (c *Client) ReleaseFailed(ctx context.Context, target Target, reason string
 // 用结构体而不是六个裸 string：它们全是 string，顺序写错编译器不会报错，
 // 而错位的后果是把等待时长渲染进收件人字段——排障时根本看不出来。
 type ApprovalReminder struct {
+	TenantRef   string
 	VersionID   string
 	Version     string
 	Waited      string
@@ -135,8 +139,9 @@ func (c *Client) ReleaseApprovalPending(ctx context.Context, reminder ApprovalRe
 	return c.Publish(ctx, Intent{
 		Template:  "release.approval_pending",
 		Category:  "transactional",
+		TenantRef: reminder.TenantRef,
 		Recipient: Recipient{RecipientID: recipientID},
-		DedupeKey: "devmaster:release:" + reminder.VersionID + ":approval-pending:" + recipientID,
+		DedupeKey: "devmaster:release:" + reminder.TenantRef + ":" + reminder.VersionID + ":approval-pending:" + recipientID,
 		Params: map[string]any{
 			"version": reminder.Version, "version_id": reminder.VersionID,
 			"waited": reminder.Waited, "threshold": reminder.Threshold,
@@ -150,8 +155,9 @@ func (c *Client) ReleasePublished(ctx context.Context, target Target, tag string
 	return c.Publish(ctx, Intent{
 		Template:  "release.published",
 		Category:  "transactional",
+		TenantRef: target.TenantRef,
 		Recipient: Recipient{RecipientID: target.RecipientID},
-		DedupeKey: "devmaster:release:" + target.VersionID + ":published:" + target.RecipientID,
+		DedupeKey: "devmaster:release:" + target.TenantRef + ":" + target.VersionID + ":published:" + target.RecipientID,
 		Params:    map[string]any{"version": target.Version, "tag": tag},
 		Metadata:  map[string]string{"version_id": target.VersionID},
 	})

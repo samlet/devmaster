@@ -240,6 +240,7 @@ func (a *Activities) NotifyApprovalPending(ctx context.Context, input ReleaseInp
 	var firstErr error
 	for _, recipientID := range a.approvalRecipients(ctx, instanceID, input.OrganizationID) {
 		reminder := notify.ApprovalReminder{
+			TenantRef:   input.OrganizationID.String(),
 			VersionID:   input.VersionID.String(),
 			Version:     info.VersionName,
 			Waited:      waited,
@@ -379,6 +380,7 @@ func (a *Activities) PublishRelease(ctx context.Context, input ReleaseInput, evi
 				tag = *release.Tag
 			}
 			target := notify.Target{
+				TenantRef:   input.OrganizationID.String(),
 				VersionID:   input.VersionID.String(),
 				Version:     version.Name,
 				RecipientID: a.recipientFor(ctx, input.SubmittedBy),
@@ -397,6 +399,7 @@ func (a *Activities) FailRelease(ctx context.Context, input ReleaseInput, reason
 		// 通知是旁路：失败只记日志，不改发布结果。
 		if version, getErr := a.Versions.Get(ctx, a.workflowActor(input), input.VersionID); getErr == nil {
 			target := notify.Target{
+				TenantRef:   input.OrganizationID.String(),
 				VersionID:   input.VersionID.String(),
 				Version:     version.Name,
 				RecipientID: a.recipientFor(ctx, input.SubmittedBy),
