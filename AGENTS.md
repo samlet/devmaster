@@ -148,7 +148,7 @@ github.com/xiaofeiwu/subject-registry  => ../../../portals/subject-registry
   策略读 `app.organization_id`;运行时角色 `devmaster_app` 非 owner、非 superuser、
   `NOBYPASSRLS`,启动时会校验角色与策略。
 - **SaaS 控制面已建根与成员**:有 `organizations` / `organization_members` /
-  `organization_external_refs` / `organization_repos`;平台开户/停用/恢复/导出/席位 API 已建（`/platform/v1/tenants`、`/export`、`/usage`）；Gitea webhook 已按 `organization_repos` 逐租户解析；PPM company_ref、approver tenant_id、artifact owner org 已逐组织解析；notify intent 已加 `tenant_ref`；批处理 `report-snapshot` / `snapshot` / `reconcile` 已支持 `-all-active`（控制面枚举 + 逐租户 runtime），`gitea-reconcile` 仍显式传 org；Cloud Pivot 联合验收仍待做；本仓双租户验收入口 `make saas-acceptance`，上线预检 `make saas-preflight`。
+  `organization_external_refs` / `organization_repos`;平台开户/停用/恢复/导出/席位 API 已建（`/platform/v1/tenants`、`/export`、`/usage`）；Gitea webhook 已按 `organization_repos` 逐租户解析；PPM company_ref、approver tenant_id、artifact owner org 已逐组织解析；notify intent 已加 `tenant_ref`；批处理 `report-snapshot` / `snapshot` / `reconcile` 已支持 `-all-active`（控制面枚举 + 逐租户 runtime），`gitea-reconcile` 也支持 `-all-active`；Cloud Pivot 联合验收仍待做；本仓双租户验收入口 `make saas-acceptance`，上线预检 `make saas-preflight`。
   不要把当前状态当成已完成的多租户。
 - 数据库按用途拆 DSN:`runtime`(业务)、`control`(租户根/成员)、`relay`(outbox,唯一 BYPASSRLS)。
   进程启动会拒绝 superuser/BYPASSRLS/owner 的运行角色；gRPC 写方法按 `MethodRules.Write`

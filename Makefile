@@ -46,6 +46,7 @@ help:
 	@echo "make snapshot-all     对所有 ACTIVE 组织逐租户写快照"
 	@echo "make approver-bootstrap 发布发布审批流程定义到 approver"
 	@echo "make gitea-reconcile  Gitea 提交对账（补齐 webhook 漏关联）"
+	@echo "make gitea-reconcile-all 按 organization_repos 逐租户对账"
 	@echo "make version-gate     部署前置校验（PRODUCT/VERSION）"
 	@echo "make test-version-gate 版本门禁验收（需 server 在跑）"
 	@echo "make perf-baseline    10 万项报表 P95 基线（需 server 在跑）"
@@ -200,6 +201,9 @@ approver-bootstrap:
 
 gitea-reconcile:
 	cd backend && go run ./cmd/gitea-reconcile -organization-id $(ORGANIZATION_ID) -config configs/local.example.yaml
+
+gitea-reconcile-all:
+	cd backend && go run ./cmd/gitea-reconcile -all-active -config configs/local.example.yaml
 
 PRODUCT ?= HOSP
 VERSION ?= 1.0.0

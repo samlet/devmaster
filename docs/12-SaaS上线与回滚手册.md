@@ -105,7 +105,7 @@ DEVMASTER_OIDC_REDIRECT_URI=https://devmaster.example.com/api/auth/callback
 ## 8. 已知剩余项（上线前确认）
 
 - Cloud Pivot 侧 adapter release / shared_runtime_target 登记与联合联验。
-- 批处理的全 ACTIVE 组织调度：`report-snapshot` / `snapshot` / `reconcile` 已支持 `-all-active`；`gitea-reconcile` 仍按显式 `-organization-id` 运行。
+- 批处理的全 ACTIVE 组织调度：`report-snapshot` / `snapshot` / `reconcile` 已支持 `-all-active`；`gitea-reconcile` 也支持 `-all-active`（按 `organization_repos` 逐租户）。
 - artifact/approver/PPM/notify 对端是否已按 `organization_external_refs` 的引用读取。
 - 生产 TLS、证书轮换、平台 token 轮换。
 - `docs/11` §10 的 D5 导出保留期、D4 在途发布语义需产品/财务最终确认。

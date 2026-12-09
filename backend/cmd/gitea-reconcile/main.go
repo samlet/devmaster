@@ -20,6 +20,7 @@ import (
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/database"
 	giteaclient "github.com/xiaofeiwu/devmaster/backend/internal/platform/gitea"
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/logging"
+	"github.com/xiaofeiwu/devmaster/backend/internal/platform/tenant"
 )
 
 func main() {
@@ -31,16 +32,57 @@ func main() {
 
 func run() error {
 	configPath := flag.String("config", "", "path to YAML configuration file")
-	organizationID := flag.String("organization-id", "", "organization to reconcile")
+	organizationID := flag.String("organization-id", "", "organization to reconcile; required unless -all-active")
+	allActive := flag.Bool("all-active", false, "reconcile every ACTIVE repo in organization_repos")
 	repoFlag := flag.String("repo", "", "repository full name (owner/repo); default gitea.owner/repo")
 	sinceFlag := flag.String("since", "", "RFC3339 start time; default repo cursor or 30 days ago")
 	flag.Parse()
+	if *allActive && *organizationID != "" {
+		return fmt.Errorf("-all-active and -organization-id are mutually exclusive")
+	}
+	if *allActive && *repoFlag != "" {
+		return fmt.Errorf("-repo cannot be combined with -all-active")
+	}
+	if !*allActive && *organizationID == "" && *repoFlag == "" {
+		// legacy 单租户仍允许用 gitea.organization_id / owner+repo 兜底。
+	}
 
 	cfg, err := config.Load(firstNonEmpty(*configPath, os.Getenv("DEVMASTER_CONFIG_FILE")))
 	if err != nil {
 		return err
 	}
 	logger := logging.New(cfg.Logging)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	defer cancel()
+
+	db, err := database.OpenDSN(ctx, cfg.Database.RuntimeDSN(),
+		cfg.Database.MaxOpenConns, cfg.Database.MaxIdleConns, cfg.Database.ConnMaxLifetime, logger)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	service := application.NewService(postgres.NewRepository(db))
+	client := giteaclient.New(cfg.Gitea)
+
+	if *allActive {
+		controlDB, err := database.OpenDSN(ctx, cfg.Database.ControlDSN(),
+			cfg.Database.MaxOpenConns, cfg.Database.MaxIdleConns, cfg.Database.ConnMaxLifetime, logger)
+		if err != nil {
+			return err
+		}
+		defer controlDB.Close()
+		bindings, err := tenant.NewStore(controlDB).ListActiveRepos(ctx)
+		if err != nil {
+			return err
+		}
+		for _, binding := range bindings {
+			if err := reconcileRepo(ctx, service, client, cfg.Gitea, *sinceFlag,
+				binding.Organization.ID, binding.RepoFullName); err != nil {
+				return fmt.Errorf("organization %s repo %s: %w", binding.Organization.Code, binding.RepoFullName, err)
+			}
+		}
+		return nil
+	}
 
 	orgValue := firstNonEmpty(*organizationID, cfg.Gitea.OrganizationID)
 	org, err := uuid.Parse(orgValue)
@@ -48,25 +90,19 @@ func run() error {
 		return fmt.Errorf("organization-id: %w", err)
 	}
 	repo := firstNonEmpty(*repoFlag, cfg.Gitea.Owner+"/"+cfg.Gitea.Repo)
+	return reconcileRepo(ctx, service, client, cfg.Gitea, *sinceFlag, org, repo)
+}
+
+func reconcileRepo(ctx context.Context, service *application.Service, client *giteaclient.Client,
+	cfg config.GiteaConfig, sinceFlag string, org uuid.UUID, repo string) error {
 	parts := strings.SplitN(repo, "/", 2)
 	if len(parts) != 2 {
 		return fmt.Errorf("repo must be owner/repo, got %q", repo)
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	defer cancel()
-	db, err := database.Open(ctx, cfg.Database, logger)
-	if err != nil {
-		return err
-	}
-	defer db.Close()
-
-	service := application.NewService(postgres.NewRepository(db))
-	client := giteaclient.New(cfg.Gitea)
-
 	since := time.Now().UTC().AddDate(0, 0, -30)
-	if *sinceFlag != "" {
-		parsed, err := time.Parse(time.RFC3339, *sinceFlag)
+	if sinceFlag != "" {
+		parsed, err := time.Parse(time.RFC3339, sinceFlag)
 		if err != nil {
 			return fmt.Errorf("since must be RFC3339: %w", err)
 		}
@@ -119,8 +155,8 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("对账完成：repo=%s since=%s 新增关联=%d 关联率=%.1f%%\n",
-		repo, since.Format(time.RFC3339), totalLinked, rate*100)
+	fmt.Printf("org %s 对账完成：repo=%s since=%s 新增关联=%d 关联率=%.1f%%\n",
+		org, repo, since.Format(time.RFC3339), totalLinked, rate*100)
 	return nil
 }
 
