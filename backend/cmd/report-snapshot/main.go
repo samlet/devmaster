@@ -29,10 +29,13 @@ func main() {
 
 func run() error {
 	configPath := flag.String("config", "", "path to YAML configuration file")
-	organizationID := flag.String("organization-id", "00000000-0000-0000-0000-000000000001", "organization")
+	organizationID := flag.String("organization-id", "", "organization UUID (required; RLS has no cross-tenant scan)")
 	productFlag := flag.String("product", "", "product UUID; empty means all products")
 	days := flag.Int("days", 1, "how many days back to snapshot")
 	flag.Parse()
+	if *organizationID == "" {
+		return fmt.Errorf("-organization-id is required（RLS 下不能跨组织扫描）")
+	}
 
 	cfg, err := config.Load(firstNonEmpty(*configPath, os.Getenv("DEVMASTER_CONFIG_FILE")))
 	if err != nil {
