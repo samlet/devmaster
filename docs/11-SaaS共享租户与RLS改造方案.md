@@ -1,14 +1,14 @@
 # 11 SaaS 共享租户与 RLS 改造方案（V1）
 
 - 日期：2026-12-09
-- 状态：**P0/P1/P2/P3 已实施（2026-12-09）；P4–P5 待实施**。§1 描述的是 P0 前的基线，最新落地范围见下方“实施进度”。
+- 状态：**P0/P1/P2/P3 已实施；P4 进行中（Gitea 逐租户映射已落地，2026-12-09）**。§1 描述的是 P0 前的基线，最新落地范围见下方“实施进度”。
 - 前置阅读：[03 总体架构](03-总体架构与技术落地.md)、[04 领域模型](04-领域模型与数据设计.md)、[06 集成契约](06-集成契约与事件设计.md)
 - 实施进度：
   - **P0 已完成**：AGENTS/docs 漂移修正；`scripts/check_saas_tenancy_inventory.py` 结构清单；`make tenancy-inventory`。
   - **P1 已完成**：`0010_tenancy_control.sql`（organizations / organization_members / external_refs / repos）；auth 双 issuer + 本地成员校验；Web session 带组织、组织选择/切换；BFF 签名覆盖 method/path/query/body/organization；所有 `/api/*` 读面也签名。
   - **P2 已完成**：四角色/四 DSN、复合外键、`product_counters`/outbox/inbox 纳入 RLS、schema CREATE 收权、启动角色+策略校验；gRPC 写方法与 HTTP 写端点对 SUSPENDED/ARCHIVED 返回只读拒绝。
   - **P3 已完成**：`0013_platform_tenant.sql`；`/platform/v1/tenants` 开户幂等、deactivate/resume、审计；`/export` 生成版本化导包、`GET /exports/{ref}` 一次性核销、`/usage` 席位；平台面独立 listener + 静态 Bearer。
-  - **P4 起待做**：Gitea/artifact/approver/ppm/notify 逐租户映射、worker/批处理、双租户联合验收、备份恢复。
+  - **P4 进行中**：Gitea webhook 已按 `organization_repos` 找租户、secret_ref 从环境解析，未知 repo 404；artifact/approver/ppm/notify 逐租户映射、worker/批处理、双租户联合验收、备份恢复仍待做。
 - 外部参考：
   - cloud-pivot：[docs/design/shared-tenant-v1.md](../../../portals/cloud-pivot/docs/design/shared-tenant-v1.md)
   - tu：[docs/design-saas-shared-tenant-v1.md](../../tu/docs/design-saas-shared-tenant-v1.md)

@@ -20,6 +20,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -1466,7 +1467,7 @@ func (s *Server) handleGiteaWebhook(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	if s.gitea == nil || s.giteaSecret == "" {
+	if s.gitea == nil {
 		http.Error(w, "gitea webhook is not configured", http.StatusServiceUnavailable)
 		return
 	}
@@ -1475,17 +1476,22 @@ func (s *Server) handleGiteaWebhook(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "cannot read body", http.StatusBadRequest)
 		return
 	}
-	if !validGiteaSignature(s.giteaSecret, body, r.Header.Get("X-Gitea-Signature")) {
-		http.Error(w, "invalid signature", http.StatusUnauthorized)
-		return
-	}
 	eventType := r.Header.Get("X-Gitea-Event")
 	deliveryID := strings.TrimSpace(r.Header.Get("X-Gitea-Delivery"))
 	if deliveryID == "" {
 		hash := sha256.Sum256(body)
 		deliveryID = hex.EncodeToString(hash[:])
 	}
-	inserted, err := s.gitea.RecordDelivery(r.Context(), s.giteaOrg, deliveryID, eventType, body)
+	organizationID, secret, status := s.giteaBindingFor(r.Context(), body)
+	if status != 0 {
+		http.Error(w, http.StatusText(status), status)
+		return
+	}
+	if !validGiteaSignature(secret, body, r.Header.Get("X-Gitea-Signature")) {
+		http.Error(w, "invalid signature", http.StatusUnauthorized)
+		return
+	}
+	inserted, err := s.gitea.RecordDelivery(r.Context(), organizationID, deliveryID, eventType, body)
 	if err != nil {
 		s.logger.Error("record gitea delivery failed", slog.String("error", err.Error()))
 		http.Error(w, "internal error", http.StatusInternalServerError)
@@ -1516,7 +1522,7 @@ func (s *Server) handleGiteaWebhook(w http.ResponseWriter, r *http.Request) {
 				AuthorID:    commit.Author.Username,
 			})
 		}
-		affected, err = s.gitea.HandlePush(r.Context(), s.giteaOrg, payload.Repository.FullName, branch, commits)
+		affected, err = s.gitea.HandlePush(r.Context(), organizationID, payload.Repository.FullName, branch, commits)
 	case "pull_request":
 		var payload giteaPullRequestPayload
 		if err := json.Unmarshal(body, &payload); err != nil {
@@ -1527,7 +1533,7 @@ func (s *Server) handleGiteaWebhook(w http.ResponseWriter, r *http.Request) {
 		if payload.PullRequest.Merged {
 			state = "MERGED"
 		}
-		affected, err = s.gitea.HandlePullRequest(r.Context(), s.giteaOrg, payload.Repository.FullName, giteaapp.PullRequest{
+		affected, err = s.gitea.HandlePullRequest(r.Context(), organizationID, payload.Repository.FullName, giteaapp.PullRequest{
 			Number:     payload.PullRequest.Number,
 			State:      state,
 			HeadBranch: payload.PullRequest.Head.Ref,
@@ -1543,6 +1549,41 @@ func (s *Server) handleGiteaWebhook(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "affected": affected})
+}
+
+// giteaBindingFor 先按 repo 找租户（SaaS），找不到再退回 legacy 单 org/secret。
+// SaaS 下未知 repo 返回 404，不落默认组织——这是跨租户写入的入口。
+func (s *Server) giteaBindingFor(ctx context.Context, body []byte) (uuid.UUID, string, int) {
+	if s.tenants != nil {
+		var payload struct {
+			Repository struct {
+				FullName string `json:"full_name"`
+			} `json:"repository"`
+		}
+		if err := json.Unmarshal(body, &payload); err != nil || strings.TrimSpace(payload.Repository.FullName) == "" {
+			return uuid.Nil, "", http.StatusBadRequest
+		}
+		binding, err := s.tenants.ResolveRepo(ctx, strings.TrimSpace(payload.Repository.FullName))
+		if errors.Is(err, tenant.ErrNotFound) {
+			return uuid.Nil, "", http.StatusNotFound
+		}
+		if err != nil {
+			s.logger.Error("resolve gitea repo failed", slog.String("error", err.Error()))
+			return uuid.Nil, "", http.StatusServiceUnavailable
+		}
+		secret := strings.TrimSpace(os.Getenv(binding.WebhookSecretRef))
+		if secret == "" {
+			s.logger.Error("gitea webhook secret env is missing",
+				slog.String("repo", binding.RepoFullName),
+				slog.String("secret_ref", binding.WebhookSecretRef))
+			return uuid.Nil, "", http.StatusServiceUnavailable
+		}
+		return binding.Organization.ID, secret, 0
+	}
+	if s.giteaOrg == uuid.Nil || s.giteaSecret == "" {
+		return uuid.Nil, "", http.StatusServiceUnavailable
+	}
+	return s.giteaOrg, s.giteaSecret, 0
 }
 
 func validGiteaSignature(secret string, body []byte, signature string) bool {
