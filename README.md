@@ -168,6 +168,7 @@ docs/             01 评估 / 02 边界 / 03 架构 / 04 模型 / 06 契约 / 07
 | [05 指标与报表口径](docs/05-指标与报表口径.md) | 周期时间、吞吐、CFD、团队负载、性能基线 |
 | [08 研发计划与里程碑](docs/08-研发计划与里程碑.md) | M0–M6 验收台账、证据、欠账与下一步 |
 | [09 运维手册](docs/09-运维手册.md) | 启动顺序、定时任务、故障处理、备份与回滚 |
+| [11 SaaS 共享租户与 RLS 改造方案](docs/11-SaaS共享租户与RLS改造方案.md) | 现状、目标模型、RLS 硬化、Keycloak Organizations、生命周期与分期 |
 
 原始需求：[docs/drafts/draft.md](docs/drafts/draft.md) ·
 参考：[docs/drafts/jira-like-system-draft.md](docs/drafts/jira-like-system-draft.md)
