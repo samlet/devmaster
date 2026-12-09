@@ -63,6 +63,8 @@ func PrincipalFrom(ctx context.Context) (Principal, bool) {
 type Rule struct {
 	RequireOrganization bool
 	Roles               []string
+	// Write=true 的租户写方法在组织非 ACTIVE 时拒绝（SUSPENDED/ARCHIVED 只读）。
+	Write bool
 }
 
 // MethodRules 是授权矩阵。新增 RPC 必须在这里登记。
@@ -71,7 +73,7 @@ var MethodRules = map[string]Rule{
 
 	"/dev.v1.ProductService/GetProduct":    {RequireOrganization: true},
 	"/dev.v1.ProductService/ListProducts":  {RequireOrganization: true},
-	"/dev.v1.ProductService/CreateProduct": {RequireOrganization: true, Roles: []string{"DEV_ADMIN"}},
+	"/dev.v1.ProductService/CreateProduct": {RequireOrganization: true, Roles: []string{"DEV_ADMIN"}, Write: true},
 
 	// 工作项：读侧所有登录用户；写侧要求 DEV_MEMBER。
 	// 更细的守卫在领域层（取消需要 DEV_LEAD、验证缺陷需要报告人或 DEV_LEAD），
@@ -82,44 +84,44 @@ var MethodRules = map[string]Rule{
 	"/dev.v1.WorkItemService/ListComments":       {RequireOrganization: true},
 	"/dev.v1.WorkItemService/ListLinks":          {RequireOrganization: true},
 	"/dev.v1.WorkItemService/ListWorkItemEvents": {RequireOrganization: true},
-	"/dev.v1.WorkItemService/CreateWorkItem":     {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}},
-	"/dev.v1.WorkItemService/UpdateWorkItem":     {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}},
-	"/dev.v1.WorkItemService/TransitionWorkItem": {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}},
-	"/dev.v1.WorkItemService/AssignWorkItem":     {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}},
-	"/dev.v1.WorkItemService/AddComment":         {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}},
-	"/dev.v1.WorkItemService/AddLink":            {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}},
-	"/dev.v1.WorkItemService/RemoveLink":         {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}},
+	"/dev.v1.WorkItemService/CreateWorkItem":     {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
+	"/dev.v1.WorkItemService/UpdateWorkItem":     {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
+	"/dev.v1.WorkItemService/TransitionWorkItem": {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
+	"/dev.v1.WorkItemService/AssignWorkItem":     {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
+	"/dev.v1.WorkItemService/AddComment":         {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
+	"/dev.v1.WorkItemService/AddLink":            {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
+	"/dev.v1.WorkItemService/RemoveLink":         {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
 
 	"/dev.v1.SprintService/GetSprint":         {RequireOrganization: true},
 	"/dev.v1.SprintService/ListSprints":       {RequireOrganization: true},
 	"/dev.v1.SprintService/GetSprintStats":    {RequireOrganization: true},
 	"/dev.v1.SprintService/GetBurndown":       {RequireOrganization: true},
-	"/dev.v1.SprintService/CreateSprint":      {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}},
-	"/dev.v1.SprintService/UpdateSprint":      {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}},
-	"/dev.v1.SprintService/StartSprint":       {RequireOrganization: true, Roles: []string{"DEV_LEAD"}},
-	"/dev.v1.SprintService/CloseSprint":       {RequireOrganization: true, Roles: []string{"DEV_LEAD"}},
-	"/dev.v1.SprintService/AddSprintItems":    {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}},
-	"/dev.v1.SprintService/RemoveSprintItems": {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}},
-	"/dev.v1.SprintService/SnapshotSprint":    {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}},
+	"/dev.v1.SprintService/CreateSprint":      {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
+	"/dev.v1.SprintService/UpdateSprint":      {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
+	"/dev.v1.SprintService/StartSprint":       {RequireOrganization: true, Roles: []string{"DEV_LEAD"}, Write: true},
+	"/dev.v1.SprintService/CloseSprint":       {RequireOrganization: true, Roles: []string{"DEV_LEAD"}, Write: true},
+	"/dev.v1.SprintService/AddSprintItems":    {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
+	"/dev.v1.SprintService/RemoveSprintItems": {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
+	"/dev.v1.SprintService/SnapshotSprint":    {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
 
 	"/dev.v1.BoardService/GetBoard":     {RequireOrganization: true},
-	"/dev.v1.BoardService/MoveWorkItem": {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}},
+	"/dev.v1.BoardService/MoveWorkItem": {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
 
 	"/dev.v1.VersionService/GetVersion":         {RequireOrganization: true},
 	"/dev.v1.VersionService/ListVersions":       {RequireOrganization: true},
 	"/dev.v1.VersionService/GetRelease":         {RequireOrganization: true},
 	"/dev.v1.VersionService/ListReleases":       {RequireOrganization: true},
-	"/dev.v1.VersionService/CreateVersion":      {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}},
-	"/dev.v1.VersionService/UpdateVersion":      {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}},
-	"/dev.v1.VersionService/AssignVersionItems": {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}},
+	"/dev.v1.VersionService/CreateVersion":      {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
+	"/dev.v1.VersionService/UpdateVersion":      {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
+	"/dev.v1.VersionService/AssignVersionItems": {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
 	// 提交发布是不可逆动作（会冻结范围），要求 lead。
-	"/dev.v1.VersionService/SubmitRelease": {RequireOrganization: true, Roles: []string{"DEV_LEAD"}},
+	"/dev.v1.VersionService/SubmitRelease": {RequireOrganization: true, Roles: []string{"DEV_LEAD"}, Write: true},
 
 	"/dev.v1.WorkLogService/GetWorkLog":     {RequireOrganization: true},
 	"/dev.v1.WorkLogService/ListWorkLogs":   {RequireOrganization: true},
 	"/dev.v1.WorkLogService/SumWorkLogs":    {RequireOrganization: true},
-	"/dev.v1.WorkLogService/LogWork":        {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}},
-	"/dev.v1.WorkLogService/ReverseWorkLog": {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}},
+	"/dev.v1.WorkLogService/LogWork":        {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
+	"/dev.v1.WorkLogService/ReverseWorkLog": {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
 
 	// 集成只读面：it-solution 的 devmaster-service 客户端带 org_ids 调用。
 	"/dev.v1.VersionRegistryService/CheckVersion": {RequireOrganization: true},
@@ -201,6 +203,9 @@ func (a *Authenticator) UnaryInterceptor() grpc.UnaryServerInterceptor {
 		}
 		if rule.RequireOrganization && principal.OrganizationID == uuid.Nil {
 			return nil, status.Error(codes.Unauthenticated, "token has no organization")
+		}
+		if rule.Write && principal.OrganizationStatus != tenant.StatusActive {
+			return nil, status.Error(codes.PermissionDenied, "organization is not active (read-only)")
 		}
 		for _, role := range rule.Roles {
 			if !principal.HasRole(role) {

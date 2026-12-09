@@ -242,7 +242,44 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/reports/team-load", s.handleTeamLoad)
 	mux.HandleFunc("/api/reports/cfd", s.handleCFD)
 	mux.HandleFunc("/integrations/gitea/webhook", s.handleGiteaWebhook)
-	return cors(s.bffGuard(mux))
+	return cors(s.bffGuard(s.tenantGuard(mux)))
+}
+
+// tenantGuard 对控制台写请求检查组织状态：SUSPENDED/ARCHIVED 只读。
+// 读请求放行；/api/auth/context 是登录入口，停用租户也必须能登录看只读数据。
+func (s *Server) tenantGuard(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasPrefix(r.URL.Path, "/api/") ||
+			r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions ||
+			r.URL.Path == "/api/auth/context" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		organizationID, err := s.organizationFrom(r)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		if s.tenants == nil {
+			http.Error(w, "tenant resolver is not configured", http.StatusServiceUnavailable)
+			return
+		}
+		org, err := s.tenants.GetOrganization(r.Context(), organizationID)
+		if errors.Is(err, tenant.ErrNotFound) {
+			http.Error(w, "organization not found", http.StatusNotFound)
+			return
+		}
+		if err != nil {
+			s.logger.Error("load organization for write guard failed", slog.String("error", err.Error()))
+			http.Error(w, "internal error", http.StatusInternalServerError)
+			return
+		}
+		if org.Status != tenant.StatusActive {
+			http.Error(w, "organization is not active (read-only)", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // bffGuard 让所有 /api/* 都经过 BFF 签名校验，读面不再裸奔。

@@ -1,12 +1,12 @@
 # 11 SaaS 共享租户与 RLS 改造方案（V1）
 
 - 日期：2026-12-09
-- 状态：**P0/P1 已实施、P2 数据面已实施（2026-12-09）；P2 状态守卫与 P3–P5 待实施**。§1 描述的是 P0 前的基线，最新落地范围见下方“实施进度”。
+- 状态：**P0/P1/P2 已实施（2026-12-09）；P3–P5 待实施**。§1 描述的是 P0 前的基线，最新落地范围见下方“实施进度”。
 - 前置阅读：[03 总体架构](03-总体架构与技术落地.md)、[04 领域模型](04-领域模型与数据设计.md)、[06 集成契约](06-集成契约与事件设计.md)
 - 实施进度：
   - **P0 已完成**：AGENTS/docs 漂移修正；`scripts/check_saas_tenancy_inventory.py` 结构清单；`make tenancy-inventory`。
   - **P1 已完成**：`0010_tenancy_control.sql`（organizations / organization_members / external_refs / repos）；auth 双 issuer + 本地成员校验；Web session 带组织、组织选择/切换；BFF 签名覆盖 method/path/query/body/organization；所有 `/api/*` 读面也签名。
-  - **P2 数据面已落地**：四角色/四 DSN、复合外键、`product_counters`/outbox/inbox 纳入 RLS、schema CREATE 收权、启动角色+策略校验；状态守卫待做。
+  - **P2 已完成**：四角色/四 DSN、复合外键、`product_counters`/outbox/inbox 纳入 RLS、schema CREATE 收权、启动角色+策略校验；gRPC 写方法与 HTTP 写端点对 SUSPENDED/ARCHIVED 返回只读拒绝。
   - **P3 起待做**：生命周期、平台 API、导出、席位；P4 集成与联合验收。
 - 外部参考：
   - cloud-pivot：[docs/design/shared-tenant-v1.md](../../../portals/cloud-pivot/docs/design/shared-tenant-v1.md)

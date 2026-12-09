@@ -151,7 +151,8 @@ github.com/xiaofeiwu/subject-registry  => ../../../portals/subject-registry
   `organization_external_refs` / `organization_repos`;仍缺生命周期、平台开户/停用/导出 API。
   不要把当前状态当成已完成的多租户。
 - 数据库按用途拆 DSN:`runtime`(业务)、`control`(租户根/成员)、`relay`(outbox,唯一 BYPASSRLS)。
-  进程启动会拒绝 superuser/BYPASSRLS/owner 的运行角色。
+  进程启动会拒绝 superuser/BYPASSRLS/owner 的运行角色；gRPC 写方法按 `MethodRules.Write`
+  在组织非 ACTIVE 时拒绝，HTTP 写端点由 `tenantGuard` 做同样检查。
 - 租户键:RLS 用 `organization_id`(uuid);跨系统用 `organizations.code`;
   人身份仍跨租户全局。
 - `recipientForApprover` 依次用 `approver` 与 `keycloak` 两个 source 查同一字符串——

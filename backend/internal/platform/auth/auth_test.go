@@ -8,7 +8,9 @@ import (
 
 	"github.com/google/uuid"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
 
 	devv1 "github.com/xiaofeiwu/devmaster/backend/gen/go/dev/v1"
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/config"
@@ -201,5 +203,40 @@ func TestOrganizationFromClaimsLegacyOrgIDs(t *testing.T) {
 	ctx := metadata.NewIncomingContext(context.Background(), metadata.Pairs("x-organization-id", orgID.String()))
 	if _, err := a.organizationFromClaims(ctx, "iss", nil, "", []string{orgID.String(), uuid.NewString()}); err != nil {
 		t.Fatalf("legacy 显式选择应当通过：%v", err)
+	}
+}
+
+func TestSuspendedTenantIsReadOnly(t *testing.T) {
+	authenticator := &Authenticator{
+		enabled: false,
+		demo: Principal{
+			Subject:            "suspended-user",
+			OrganizationID:     uuid.MustParse("00000000-0000-0000-0000-000000000001"),
+			OrganizationStatus: tenant.StatusSuspended,
+			Roles:              []string{"DEV_ADMIN", "DEV_LEAD", "DEV_MEMBER"},
+		},
+	}
+	interceptor := authenticator.UnaryInterceptor()
+	handler := func(context.Context, any) (any, error) { return "ok", nil }
+
+	_, err := interceptor(context.Background(), nil,
+		&grpc.UnaryServerInfo{FullMethod: "/dev.v1.ProductService/CreateProduct"}, handler)
+	if status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("SUSPENDED 写操作应拒绝，err=%v", err)
+	}
+
+	called := false
+	_, err = interceptor(context.Background(), nil,
+		&grpc.UnaryServerInfo{FullMethod: "/dev.v1.ProductService/GetProduct"},
+		func(ctx context.Context, _ any) (any, error) {
+			called = true
+			_, ok := PrincipalFrom(ctx)
+			if !ok {
+				t.Fatal("读操作也应注入 principal")
+			}
+			return "ok", nil
+		})
+	if err != nil || !called {
+		t.Fatalf("SUSPENDED 读操作应放行，err=%v called=%v", err, called)
 	}
 }
