@@ -60,6 +60,8 @@ DEVMASTER_OIDC_REDIRECT_URI=https://devmaster.example.com/api/auth/callback
 
 产品适配清单在 `deploy/cloud-pivot/devmaster-shared-tenant.json`：`isolation=SHARED_TENANT`、平台端点、tenant_key、SSO、开户请求字段、席位与隔离证据。Cloud Pivot 侧的 `ProductAdapterRelease` 与 `shared_runtime_target` 以它为输入登记。
 
+Adapter release 模板见 `deploy/cloud-pivot/devmaster-shared-adapter-release.example.json`；登记前把 release id、productId、applicationSpecId、sourceCommit、artifactDigest、contractDigest 换成真实值。本地端点只接受 loopback + 显式端口，生产必须 https。
+
 ## 4. 启用顺序
 
 ```text

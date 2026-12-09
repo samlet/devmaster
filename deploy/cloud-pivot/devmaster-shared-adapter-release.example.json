@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "id": "<uuid: devmaster adapter release id>",
+  "product": "devmaster",
+  "productId": "<uuid: cloud-pivot product catalog id>",
+  "applicationSpecId": "<uuid: SHARED_TENANT application spec id>",
+  "contract": "chamber-shared-tenant/v1",
+  "isolation": ["SHARED_TENANT"],
+  "tenancy": {
+    "provision": "http://127.0.0.1:8292/platform/v1/tenants",
+    "deactivate": "http://127.0.0.1:8292/platform/v1/tenants/{ref}/deactivate",
+    "export": "http://127.0.0.1:8292/platform/v1/tenants/{ref}/export"
+  },
+  "sourceCommit": "<40 位小写 hex：devmaster 构建 commit>",
+  "artifactDigest": "<64 位小写 hex：发布产物 SHA-256>",
+  "contractDigest": "<64 位小写 hex：版本化契约 SHA-256>",
+  "customerIssuer": "http://localhost:8184/realms/orchard"
+}
