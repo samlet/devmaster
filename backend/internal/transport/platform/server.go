@@ -70,14 +70,15 @@ func (s *Server) handleProvision(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var payload struct {
-		TenantRef      string `json:"tenantRef"`
-		ProvisionKey   string `json:"provisionKey"`
-		Code           string `json:"code"`
-		DisplayName    string `json:"displayName"`
-		Plan           string `json:"plan"`
-		SubscriptionID string `json:"subscriptionId"`
-		CompanyRef     string `json:"companyRef"`
-		Admin          struct {
+		TenantRef        string `json:"tenantRef"`
+		ProvisionKey     string `json:"provisionKey"`
+		Code             string `json:"code"`
+		DisplayName      string `json:"displayName"`
+		Plan             string `json:"plan"`
+		SubscriptionID   string `json:"subscriptionId"`
+		CompanyRef       string `json:"companyRef"`
+		ApproverTenantID string `json:"approverTenantId"`
+		Admin            struct {
 			Issuer   string   `json:"issuer"`
 			Subjects []string `json:"subjects"`
 		} `json:"admin"`
@@ -108,6 +109,7 @@ func (s *Server) handleProvision(w http.ResponseWriter, r *http.Request) {
 		Plan:             payload.Plan,
 		SubscriptionID:   payload.SubscriptionID,
 		CompanyRef:       payload.CompanyRef,
+		ApproverTenantID: payload.ApproverTenantID,
 		AdminIssuer:      payload.Admin.Issuer,
 		AdminSubjects:    payload.Admin.Subjects,
 		KeycloakOrgID:    payload.Keycloak.OrganizationID,

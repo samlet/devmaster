@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/approver"
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/config"
 )
@@ -32,7 +34,7 @@ func TestPendingAssigneesParsesApproverPayload(t *testing.T) {
 	client := approver.New(config.ApproverConfig{
 		BaseURL: server.URL, TenantID: "tenant-a", ServiceUser: "devmaster-service",
 	})
-	assignees, err := client.PendingAssignees(context.Background(), "instance-1")
+	assignees, err := client.PendingAssignees(context.Background(), uuid.Nil, "instance-1")
 	if err != nil {
 		t.Fatalf("pending assignees: %v", err)
 	}
@@ -62,7 +64,7 @@ func TestPendingAssigneesAcceptsEmptyList(t *testing.T) {
 	defer server.Close()
 
 	client := approver.New(config.ApproverConfig{BaseURL: server.URL, TenantID: "t", ServiceUser: "s"})
-	assignees, err := client.PendingAssignees(context.Background(), "instance-1")
+	assignees, err := client.PendingAssignees(context.Background(), uuid.Nil, "instance-1")
 	if err != nil {
 		t.Fatalf("empty list must not error: %v", err)
 	}
@@ -80,7 +82,32 @@ func TestPendingAssigneesReportsHTTPFailure(t *testing.T) {
 	defer server.Close()
 
 	client := approver.New(config.ApproverConfig{BaseURL: server.URL, TenantID: "t", ServiceUser: "s"})
-	if _, err := client.PendingAssignees(context.Background(), "instance-1"); err == nil {
+	if _, err := client.PendingAssignees(context.Background(), uuid.Nil, "instance-1"); err == nil {
 		t.Fatal("expected an error for HTTP 500")
+	}
+}
+
+func TestPerOrganizationTenantResolverOverridesConfig(t *testing.T) {
+	var seenTenant string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seenTenant = r.Header.Get("X-Tenant-Id")
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"assignees": []string{}})
+	}))
+	defer server.Close()
+
+	client := approver.New(config.ApproverConfig{BaseURL: server.URL, TenantID: "legacy", ServiceUser: "s"}).
+		WithTenantResolver(func(_ context.Context, organizationID uuid.UUID) (string, error) {
+			if organizationID == uuid.Nil {
+				return "", nil
+			}
+			return "tenant-" + organizationID.String()[:8], nil
+		})
+	organizationID := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+	if _, err := client.PendingAssignees(context.Background(), organizationID, "instance-1"); err != nil {
+		t.Fatalf("pending assignees: %v", err)
+	}
+	if seenTenant != "tenant-11111111" {
+		t.Fatalf("X-Tenant-Id=%q", seenTenant)
 	}
 }

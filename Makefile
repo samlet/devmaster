@@ -94,6 +94,7 @@ seed-local-tenant:
 		-v alice_sub="$${DEVMASTER_ALICE_SUB:-aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa}" \
 		-v bob_sub="$${DEVMASTER_BOB_SUB:-bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb}" \
 		-v company_ref="$${DEVMASTER_SUITE_COMPANY_REF:-C001}" \
+		-v approver_tenant="$${DEVMASTER_APPROVER_TENANT_ID:-default}" \
 		-f scripts/seed-local-tenant.sql
 
 status:

@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 
+	"github.com/google/uuid"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/worker"
 
@@ -64,11 +65,27 @@ func run() error {
 	}
 	defer temporalClient.Close()
 
+	controlDB, err := database.OpenDSN(context.Background(), cfg.Database.ControlDSN(),
+		cfg.Database.MaxOpenConns, cfg.Database.MaxIdleConns, cfg.Database.ConnMaxLifetime, logger)
+	if err != nil {
+		return err
+	}
+	defer controlDB.Close()
+	tenants := tenant.NewStore(controlDB)
+	approverClient := approver.New(cfg.Approver).
+		WithTenantResolver(func(ctx context.Context, organizationID uuid.UUID) (string, error) {
+			ref, err := tenants.ExternalRef(ctx, organizationID, "approver")
+			if err != nil {
+				return "", err
+			}
+			return ref, nil
+		})
+
 	versionService := versionapplication.NewService(versionpostgres.NewRepository(db))
 	activities := &workflow.Activities{
 		DB:       db,
 		Versions: versionService,
-		Approver: approver.New(cfg.Approver),
+		Approver: approverClient,
 		Gitea:    gitea.New(cfg.Gitea),
 		Logger:   logger,
 	}

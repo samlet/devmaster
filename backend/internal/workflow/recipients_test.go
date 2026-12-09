@@ -5,6 +5,8 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/approver"
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/notify"
 )
@@ -118,19 +120,19 @@ type fakeApprover struct {
 	err       error
 }
 
-func (f *fakeApprover) StartProcess(context.Context, string, string, map[string]any) (string, error) {
+func (f *fakeApprover) StartProcess(context.Context, uuid.UUID, string, string, map[string]any) (string, error) {
 	return "", nil
 }
 
-func (f *fakeApprover) GetInstance(context.Context, string) (approver.Instance, error) {
+func (f *fakeApprover) GetInstance(context.Context, uuid.UUID, string) (approver.Instance, error) {
 	return approver.Instance{}, nil
 }
 
-func (f *fakeApprover) Events(context.Context, string) ([]approver.Event, error) {
+func (f *fakeApprover) Events(context.Context, uuid.UUID, string) ([]approver.Event, error) {
 	return nil, nil
 }
 
-func (f *fakeApprover) PendingAssignees(context.Context, string) ([]string, error) {
+func (f *fakeApprover) PendingAssignees(context.Context, uuid.UUID, string) ([]string, error) {
 	return f.assignees, f.err
 }
 
@@ -155,7 +157,7 @@ func (m *mappingResolver) ResolveSubject(_ context.Context, sourceSystem, _ /*is
 // 宁可多人看到，也不能把催办发给猜出来的人。
 func TestApprovalRecipientsFallsBackWithoutApprover(t *testing.T) {
 	activities := &Activities{}
-	got := activities.approvalRecipients(context.Background(), "instance-1")
+	got := activities.approvalRecipients(context.Background(), "instance-1", uuid.Nil)
 	if len(got) != 1 || got[0] != "role:RELEASE_APPROVER" {
 		t.Fatalf("recipients=%v", got)
 	}
@@ -164,7 +166,7 @@ func TestApprovalRecipientsFallsBackWithoutApprover(t *testing.T) {
 // 实例当前没有待办（已办完或还没到人工节点）：同样降级。
 func TestApprovalRecipientsFallsBackWhenNoPendingTask(t *testing.T) {
 	activities := &Activities{Approver: &fakeApprover{assignees: nil}}
-	got := activities.approvalRecipients(context.Background(), "instance-1")
+	got := activities.approvalRecipients(context.Background(), "instance-1", uuid.Nil)
 	if len(got) != 1 || got[0] != "role:RELEASE_APPROVER" {
 		t.Fatalf("recipients=%v", got)
 	}
@@ -173,7 +175,7 @@ func TestApprovalRecipientsFallsBackWhenNoPendingTask(t *testing.T) {
 // 查询待办人失败不能让催办消失，降级到角色继续发。
 func TestApprovalRecipientsFallsBackOnQueryError(t *testing.T) {
 	activities := &Activities{Approver: &fakeApprover{err: errors.New("approver down")}}
-	got := activities.approvalRecipients(context.Background(), "instance-1")
+	got := activities.approvalRecipients(context.Background(), "instance-1", uuid.Nil)
 	if len(got) != 1 || got[0] != "role:RELEASE_APPROVER" {
 		t.Fatalf("recipients=%v", got)
 	}
@@ -189,7 +191,7 @@ func TestApprovalRecipientsResolvesEveryAssignee(t *testing.T) {
 		Approver: &fakeApprover{assignees: []string{"alice", "bob"}},
 		Subjects: resolver,
 	}
-	got := activities.approvalRecipients(context.Background(), "instance-1")
+	got := activities.approvalRecipients(context.Background(), "instance-1", uuid.Nil)
 	want := []string{"user:anchor-alice", "user:anchor-bob"}
 	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
 		t.Fatalf("recipients=%v want %v", got, want)
@@ -202,7 +204,7 @@ func TestApprovalRecipientsFallsBackWhenNoneResolvable(t *testing.T) {
 		Approver: &fakeApprover{assignees: []string{"stranger"}},
 		Subjects: &mappingResolver{mappings: map[string]string{}},
 	}
-	got := activities.approvalRecipients(context.Background(), "instance-1")
+	got := activities.approvalRecipients(context.Background(), "instance-1", uuid.Nil)
 	if len(got) != 1 || got[0] != "role:RELEASE_APPROVER" {
 		t.Fatalf("recipients=%v", got)
 	}

@@ -61,9 +61,9 @@ func TestReleaseWorkflowRemindsApprovalOnlyOnce(t *testing.T) {
 	env.OnActivity("CheckReleaseSubmittable", mock.Anything, input).Return(info, nil)
 	env.OnActivity("StartReleaseApproval", mock.Anything, input, info).Return("instance-1", nil)
 	// 每 10 分钟轮询一次：t=0..60 都还在审，t=70 通过。60 分钟正好到催办阈值。
-	env.OnActivity("PollReleaseApproval", mock.Anything, "instance-1").
+	env.OnActivity("PollReleaseApproval", mock.Anything, "instance-1", mock.Anything).
 		Return(ApprovalResult{Status: "RUNNING"}, nil).Times(7)
-	env.OnActivity("PollReleaseApproval", mock.Anything, "instance-1").Return(approved, nil).Once()
+	env.OnActivity("PollReleaseApproval", mock.Anything, "instance-1", mock.Anything).Return(approved, nil).Once()
 	env.OnActivity("NotifyApprovalPending", mock.Anything, input, info, "instance-1", "1h0m0s", "1h0m0s").Return(nil).Once()
 	stubHappyPathTail(env, input, info, approved)
 
@@ -86,9 +86,9 @@ func TestReleaseWorkflowClampsReminderBelowTimeout(t *testing.T) {
 
 	env.OnActivity("CheckReleaseSubmittable", mock.Anything, input).Return(info, nil)
 	env.OnActivity("StartReleaseApproval", mock.Anything, input, info).Return("instance-1", nil)
-	env.OnActivity("PollReleaseApproval", mock.Anything, "instance-1").
+	env.OnActivity("PollReleaseApproval", mock.Anything, "instance-1", mock.Anything).
 		Return(ApprovalResult{Status: "RUNNING"}, nil).Times(7)
-	env.OnActivity("PollReleaseApproval", mock.Anything, "instance-1").Return(approved, nil).Once()
+	env.OnActivity("PollReleaseApproval", mock.Anything, "instance-1", mock.Anything).Return(approved, nil).Once()
 	// 压到 poll_timeout/2 = 1h，所以在 t=60 分钟催办。
 	env.OnActivity("NotifyApprovalPending", mock.Anything, input, info, "instance-1", "1h0m0s", "1h0m0s").Return(nil).Once()
 	stubHappyPathTail(env, input, info, approved)
@@ -111,7 +111,7 @@ func TestReleaseWorkflowTimesOutWithDuration(t *testing.T) {
 
 	env.OnActivity("CheckReleaseSubmittable", mock.Anything, input).Return(info, nil)
 	env.OnActivity("StartReleaseApproval", mock.Anything, input, info).Return("instance-1", nil)
-	env.OnActivity("PollReleaseApproval", mock.Anything, "instance-1").
+	env.OnActivity("PollReleaseApproval", mock.Anything, "instance-1", mock.Anything).
 		Return(ApprovalResult{Status: "RUNNING"}, nil)
 	env.OnActivity("NotifyApprovalPending", mock.Anything, input, info, "instance-1", mock.Anything, "1h0m0s").Return(nil)
 	env.OnActivity("FailRelease", mock.Anything, input, mock.MatchedBy(func(reason string) bool {
@@ -136,9 +136,9 @@ func TestReleaseWorkflowSurvivesReminderFailure(t *testing.T) {
 
 	env.OnActivity("CheckReleaseSubmittable", mock.Anything, input).Return(info, nil)
 	env.OnActivity("StartReleaseApproval", mock.Anything, input, info).Return("instance-1", nil)
-	env.OnActivity("PollReleaseApproval", mock.Anything, "instance-1").
+	env.OnActivity("PollReleaseApproval", mock.Anything, "instance-1", mock.Anything).
 		Return(ApprovalResult{Status: "RUNNING"}, nil).Times(7)
-	env.OnActivity("PollReleaseApproval", mock.Anything, "instance-1").Return(approved, nil).Once()
+	env.OnActivity("PollReleaseApproval", mock.Anything, "instance-1", mock.Anything).Return(approved, nil).Once()
 	env.OnActivity("NotifyApprovalPending", mock.Anything, input, info, "instance-1", mock.Anything, mock.Anything).
 		Return(errTestNotifyDown)
 	stubHappyPathTail(env, input, info, approved)

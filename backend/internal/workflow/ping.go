@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/google/uuid"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/workflow"
 
@@ -53,10 +54,10 @@ type Notifier interface {
 // 降级分支需要可替换，否则「查不到待办人时降级到角色」这条最关键的
 // 安全行为只能靠人工走查。
 type ApprovalClient interface {
-	StartProcess(ctx context.Context, businessKey, idempotencyKey string, variables map[string]any) (string, error)
-	GetInstance(ctx context.Context, instanceID string) (approver.Instance, error)
-	Events(ctx context.Context, instanceID string) ([]approver.Event, error)
-	PendingAssignees(ctx context.Context, instanceID string) ([]string, error)
+	StartProcess(ctx context.Context, organizationID uuid.UUID, businessKey, idempotencyKey string, variables map[string]any) (string, error)
+	GetInstance(ctx context.Context, organizationID uuid.UUID, instanceID string) (approver.Instance, error)
+	Events(ctx context.Context, organizationID uuid.UUID, instanceID string) ([]approver.Event, error)
+	PendingAssignees(ctx context.Context, organizationID uuid.UUID, instanceID string) ([]string, error)
 }
 
 // SubjectResolver 是主体目录端口；nil 表示未接入。
@@ -81,8 +82,8 @@ type Activities struct {
 	// 主体目录的身份键是 (issuer, sub)——解析时必须带上登记时用的同一个 issuer,
 	// 否则查不到(不同 realm 的同名 sub 是两个人)。
 	SubjectIssuer string
-	Notifier Notifier
-	Logger   *slog.Logger
+	Notifier      Notifier
+	Logger        *slog.Logger
 }
 
 // subjectIssuerFor 返回某个外部系统 id 对应的 issuer。

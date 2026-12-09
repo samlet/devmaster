@@ -15,16 +15,39 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/config"
 )
 
 type Client struct {
-	cfg  config.ApproverConfig
-	http *http.Client
+	cfg            config.ApproverConfig
+	http           *http.Client
+	tenantResolver func(ctx context.Context, organizationID uuid.UUID) (string, error)
 }
 
 func New(cfg config.ApproverConfig) *Client {
 	return &Client{cfg: cfg, http: &http.Client{Timeout: 15 * time.Second}}
+}
+
+// WithTenantResolver 接入逐组织 approver tenant_id；未接入时沿用 cfg.TenantID。
+func (c *Client) WithTenantResolver(resolver func(ctx context.Context, organizationID uuid.UUID) (string, error)) *Client {
+	c.tenantResolver = resolver
+	return c
+}
+
+func (c *Client) tenantID(ctx context.Context, organizationID uuid.UUID) (string, error) {
+	if c.tenantResolver == nil || organizationID == uuid.Nil {
+		return c.cfg.TenantID, nil
+	}
+	tenantID, err := c.tenantResolver(ctx, organizationID)
+	if err != nil {
+		return "", err
+	}
+	if strings.TrimSpace(tenantID) == "" {
+		return "", fmt.Errorf("approver tenant_id is empty for organization %s", organizationID)
+	}
+	return tenantID, nil
 }
 
 type Instance struct {
@@ -48,7 +71,11 @@ type startRequest struct {
 
 // StartProcess 启动审批实例。businessKey 用 version_id（同一版本可追踪），
 // idempotencyKey 用 release_record_id（同一次提交重试复用，新尝试新建）。
-func (c *Client) StartProcess(ctx context.Context, businessKey, idempotencyKey string, variables map[string]any) (string, error) {
+func (c *Client) StartProcess(ctx context.Context, organizationID uuid.UUID, businessKey, idempotencyKey string, variables map[string]any) (string, error) {
+	tenantID, err := c.tenantID(ctx, organizationID)
+	if err != nil {
+		return "", err
+	}
 	payload, err := json.Marshal(startRequest{
 		ProcessKey:  c.cfg.ProcessKey,
 		BusinessKey: businessKey,
@@ -62,7 +89,7 @@ func (c *Client) StartProcess(ctx context.Context, businessKey, idempotencyKey s
 	if err != nil {
 		return "", err
 	}
-	c.setHeaders(request, "PROCESS_STARTER")
+	c.setHeaders(request, "PROCESS_STARTER", tenantID)
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Idempotency-Key", idempotencyKey)
 
@@ -76,13 +103,17 @@ func (c *Client) StartProcess(ctx context.Context, businessKey, idempotencyKey s
 	return instance.ID, nil
 }
 
-func (c *Client) GetInstance(ctx context.Context, instanceID string) (Instance, error) {
+func (c *Client) GetInstance(ctx context.Context, organizationID uuid.UUID, instanceID string) (Instance, error) {
+	tenantID, err := c.tenantID(ctx, organizationID)
+	if err != nil {
+		return Instance{}, err
+	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet,
 		strings.TrimRight(c.cfg.BaseURL, "/")+"/api/v1/process-instances/"+instanceID, nil)
 	if err != nil {
 		return Instance{}, err
 	}
-	c.setHeaders(request, "PROCESS_READ")
+	c.setHeaders(request, "PROCESS_READ", tenantID)
 	var instance Instance
 	if err := c.do(request, &instance); err != nil {
 		return Instance{}, err
@@ -90,13 +121,17 @@ func (c *Client) GetInstance(ctx context.Context, instanceID string) (Instance, 
 	return instance, nil
 }
 
-func (c *Client) Events(ctx context.Context, instanceID string) ([]Event, error) {
+func (c *Client) Events(ctx context.Context, organizationID uuid.UUID, instanceID string) ([]Event, error) {
+	tenantID, err := c.tenantID(ctx, organizationID)
+	if err != nil {
+		return nil, err
+	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet,
 		strings.TrimRight(c.cfg.BaseURL, "/")+"/api/v1/process-instances/"+instanceID+"/events", nil)
 	if err != nil {
 		return nil, err
 	}
-	c.setHeaders(request, "PROCESS_READ")
+	c.setHeaders(request, "PROCESS_READ", tenantID)
 	var events []Event
 	if err := c.do(request, &events); err != nil {
 		return nil, err
@@ -108,14 +143,18 @@ func (c *Client) Events(ctx context.Context, instanceID string) ([]Event, error)
 //
 // 审批完成前 devmaster 拿不到 approver id（实例接口只有状态），
 // 这个端点补上「该催谁」。返回空列表表示实例当前没有待办。
-func (c *Client) PendingAssignees(ctx context.Context, instanceID string) ([]string, error) {
+func (c *Client) PendingAssignees(ctx context.Context, organizationID uuid.UUID, instanceID string) ([]string, error) {
+	tenantID, err := c.tenantID(ctx, organizationID)
+	if err != nil {
+		return nil, err
+	}
 	url := strings.TrimRight(c.cfg.BaseURL, "/") + "/api/v1/tasks/pending-assignees?processInstanceId=" +
 		neturl.QueryEscape(instanceID)
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
 	}
-	c.setHeaders(request, "PROCESS_READ")
+	c.setHeaders(request, "PROCESS_READ", tenantID)
 	var payload struct {
 		Assignees []string `json:"assignees"`
 	}
@@ -136,8 +175,8 @@ func ApproverFromEvents(events []Event) string {
 	return ""
 }
 
-func (c *Client) setHeaders(request *http.Request, role string) {
-	request.Header.Set("X-Tenant-Id", c.cfg.TenantID)
+func (c *Client) setHeaders(request *http.Request, role, tenantID string) {
+	request.Header.Set("X-Tenant-Id", tenantID)
 	request.Header.Set("X-User-Id", c.cfg.ServiceUser)
 	request.Header.Set("X-Roles", role)
 }

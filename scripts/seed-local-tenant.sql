@@ -17,7 +17,9 @@ VALUES ('00000000-0000-0000-0000-000000000001', 'devmaster-local', 'Devmaster Lo
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO organization_external_refs (organization_id, system, external_id)
-VALUES ('00000000-0000-0000-0000-000000000001', 'ppm', :'company_ref')
+VALUES
+    ('00000000-0000-0000-0000-000000000001', 'ppm', :'company_ref'),
+    ('00000000-0000-0000-0000-000000000001', 'approver', :'approver_tenant')
 ON CONFLICT (organization_id, system) DO UPDATE
 SET external_id = excluded.external_id, updated_at = now();
 

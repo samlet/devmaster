@@ -96,7 +96,7 @@ func ReleaseWorkflow(ctx workflow.Context, input ReleaseInput) error {
 	var result ApprovalResult
 	approved := false
 	for !approved {
-		if err := workflow.ExecuteActivity(ctx, "PollReleaseApproval", instanceID).Get(ctx, &result); err != nil {
+		if err := workflow.ExecuteActivity(ctx, "PollReleaseApproval", instanceID, input.OrganizationID).Get(ctx, &result); err != nil {
 			return err
 		}
 		switch result.Status {
@@ -201,7 +201,8 @@ func (a *Activities) StartReleaseApproval(ctx context.Context, input ReleaseInpu
 		"release_notes_ref": info.NotesRef,
 		"submitted_by":      input.SubmittedBy,
 	}
-	instanceID, err := a.Approver.StartProcess(ctx, input.VersionID.String(), input.ReleaseID.String(), variables)
+	instanceID, err := a.Approver.StartProcess(ctx, input.OrganizationID,
+		input.VersionID.String(), input.ReleaseID.String(), variables)
 	if err != nil {
 		return "", err
 	}
@@ -211,15 +212,15 @@ func (a *Activities) StartReleaseApproval(ctx context.Context, input ReleaseInpu
 	return instanceID, nil
 }
 
-func (a *Activities) PollReleaseApproval(ctx context.Context, instanceID string) (ApprovalResult, error) {
-	instance, err := a.Approver.GetInstance(ctx, instanceID)
+func (a *Activities) PollReleaseApproval(ctx context.Context, instanceID string, organizationID uuid.UUID) (ApprovalResult, error) {
+	instance, err := a.Approver.GetInstance(ctx, organizationID, instanceID)
 	if err != nil {
 		return ApprovalResult{}, err
 	}
 	result := ApprovalResult{Status: instance.Status, EndResult: instance.EndResult}
 	switch instance.Status {
 	case "COMPLETED", "REJECTED", "FAILED", "CANCELLED":
-		events, err := a.Approver.Events(ctx, instanceID)
+		events, err := a.Approver.Events(ctx, organizationID, instanceID)
 		if err != nil {
 			return ApprovalResult{}, err
 		}
@@ -237,7 +238,7 @@ func (a *Activities) NotifyApprovalPending(ctx context.Context, input ReleaseInp
 		return nil
 	}
 	var firstErr error
-	for _, recipientID := range a.approvalRecipients(ctx, instanceID) {
+	for _, recipientID := range a.approvalRecipients(ctx, instanceID, input.OrganizationID) {
 		reminder := notify.ApprovalReminder{
 			VersionID:   input.VersionID.String(),
 			Version:     info.VersionName,
@@ -259,12 +260,12 @@ func (a *Activities) NotifyApprovalPending(ctx context.Context, input ReleaseInp
 // 全部解析不出来（或没有待办人、或查询失败）时降级到审批角色。
 //
 // 为什么降级而不是猜：猜错收件人就是信息泄露；发给角色只是多几个人看到。
-func (a *Activities) approvalRecipients(ctx context.Context, instanceID string) []string {
+func (a *Activities) approvalRecipients(ctx context.Context, instanceID string, organizationID uuid.UUID) []string {
 	fallback := []string{approvalRoleRecipient}
 	if a.Approver == nil || strings.TrimSpace(instanceID) == "" {
 		return fallback
 	}
-	assignees, err := a.Approver.PendingAssignees(ctx, instanceID)
+	assignees, err := a.Approver.PendingAssignees(ctx, organizationID, instanceID)
 	if err != nil {
 		if a.Logger != nil {
 			a.Logger.Warn("query pending assignees failed; using approval role",
