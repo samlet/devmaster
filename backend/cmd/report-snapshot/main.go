@@ -16,6 +16,7 @@ import (
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/config"
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/database"
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/logging"
+	"github.com/xiaofeiwu/devmaster/backend/internal/platform/tenant"
 	reportpostgres "github.com/xiaofeiwu/devmaster/backend/internal/report/adapter/postgres"
 	reportapp "github.com/xiaofeiwu/devmaster/backend/internal/report/application"
 )
@@ -29,12 +30,19 @@ func main() {
 
 func run() error {
 	configPath := flag.String("config", "", "path to YAML configuration file")
-	organizationID := flag.String("organization-id", "", "organization UUID (required; RLS has no cross-tenant scan)")
+	organizationID := flag.String("organization-id", "", "organization UUID; required unless -all-active")
+	allActive := flag.Bool("all-active", false, "run for every ACTIVE organization (control-plane enumeration)")
 	productFlag := flag.String("product", "", "product UUID; empty means all products")
 	days := flag.Int("days", 1, "how many days back to snapshot")
 	flag.Parse()
-	if *organizationID == "" {
-		return fmt.Errorf("-organization-id is required（RLS 下不能跨组织扫描）")
+	if *allActive && *organizationID != "" {
+		return fmt.Errorf("-all-active and -organization-id are mutually exclusive")
+	}
+	if !*allActive && *organizationID == "" {
+		return fmt.Errorf("-organization-id or -all-active is required（RLS 下不能跨组织扫描）")
+	}
+	if *allActive && *productFlag != "" {
+		return fmt.Errorf("-product cannot be combined with -all-active")
 	}
 
 	cfg, err := config.Load(firstNonEmpty(*configPath, os.Getenv("DEVMASTER_CONFIG_FILE")))
@@ -42,24 +50,49 @@ func run() error {
 		return err
 	}
 	logger := logging.New(cfg.Logging)
-	org, err := uuid.Parse(*organizationID)
-	if err != nil {
-		return err
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
-	db, err := database.Open(ctx, cfg.Database, logger)
+
+	db, err := database.OpenDSN(ctx, cfg.Database.RuntimeDSN(),
+		cfg.Database.MaxOpenConns, cfg.Database.MaxIdleConns, cfg.Database.ConnMaxLifetime, logger)
 	if err != nil {
 		return err
 	}
 	defer db.Close()
-
 	service := reportapp.NewService(reportpostgres.NewRepository(db))
-	actor := reportapp.Actor{Subject: "report-snapshot", OrganizationID: org}
 	now := time.Now().UTC()
 	from := now.AddDate(0, 0, -*days)
 
-	productIDs, err := resolveProducts(ctx, db, org, *productFlag)
+	if !*allActive {
+		org, err := uuid.Parse(*organizationID)
+		if err != nil {
+			return err
+		}
+		return runOrg(ctx, db, service, org, *productFlag, from, now)
+	}
+
+	controlDB, err := database.OpenDSN(ctx, cfg.Database.ControlDSN(),
+		cfg.Database.MaxOpenConns, cfg.Database.MaxIdleConns, cfg.Database.ConnMaxLifetime, logger)
+	if err != nil {
+		return err
+	}
+	defer controlDB.Close()
+	organizations, err := tenant.NewStore(controlDB).ListActiveOrganizations(ctx)
+	if err != nil {
+		return err
+	}
+	for _, org := range organizations {
+		if err := runOrg(ctx, db, service, org.ID, "", from, now); err != nil {
+			return fmt.Errorf("organization %s: %w", org.Code, err)
+		}
+	}
+	return nil
+}
+
+func runOrg(ctx context.Context, db *database.DB, service *reportapp.Service,
+	org uuid.UUID, productFlag string, from, now time.Time) error {
+	actor := reportapp.Actor{Subject: "report-snapshot", OrganizationID: org}
+	productIDs, err := resolveProducts(ctx, db, org, productFlag)
 	if err != nil {
 		return err
 	}
@@ -68,7 +101,7 @@ func run() error {
 		if err != nil {
 			return fmt.Errorf("snapshot product %s: %w", productID, err)
 		}
-		fmt.Printf("product %s：写入 %d 天快照\n", productID, count)
+		fmt.Printf("org %s product %s：写入 %d 天快照\n", org, productID, count)
 	}
 	return nil
 }

@@ -48,6 +48,7 @@ help:
 	@echo "make test-version-gate 版本门禁验收（需 server 在跑）"
 	@echo "make perf-baseline    10 万项报表 P95 基线（需 server 在跑）"
 	@echo "make report-snapshot  固化报表日快照（DAYS=1 日报 / DAYS=60 回填）"
+	@echo "make report-snapshot-all 对所有 ACTIVE 组织逐租户跑快照"
 	@echo "make test             buf lint + go test"
 	@echo "make test-integration 真连 PG 的集成测试（-p 1）"
 	@echo "make lint             go vet + buf lint"
@@ -204,6 +205,9 @@ test-version-gate:
 REPORT_SNAPSHOT_DAYS ?= 1
 report-snapshot:
 	cd backend && go run ./cmd/report-snapshot -organization-id $(ORGANIZATION_ID) -days $(REPORT_SNAPSHOT_DAYS) -config configs/local.example.yaml
+
+report-snapshot-all:
+	cd backend && go run ./cmd/report-snapshot -all-active -days $(REPORT_SNAPSHOT_DAYS) -config configs/local.example.yaml
 
 PERF_ITEMS ?= 100000
 perf-baseline:
