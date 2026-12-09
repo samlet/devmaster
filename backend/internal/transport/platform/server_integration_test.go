@@ -1,6 +1,8 @@
 package platform_test
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -89,10 +91,27 @@ func TestProvisionLifecycleIdempotency(t *testing.T) {
 		t.Fatalf("export status=%d payload=%v", recorder.Code, payload)
 	}
 	exportRef := payload["exportRef"].(string)
-	recorder, payload = do(t, handler, http.MethodGet, "/platform/v1/exports/"+exportRef, "")
-	if recorder.Code != http.StatusOK || payload["organizationRef"] != orgRef {
-		t.Fatalf("redeem export status=%d payload keys=%v", recorder.Code, payload)
+
+	redeemRequest := httptest.NewRequest(http.MethodGet, "/platform/v1/exports/"+exportRef, nil)
+	redeemRequest.Header.Set("Authorization", "Bearer platform-secret")
+	redeemRecorder := httptest.NewRecorder()
+	handler.ServeHTTP(redeemRecorder, redeemRequest)
+	if redeemRecorder.Code != http.StatusOK {
+		t.Fatalf("redeem export status=%d body=%s", redeemRecorder.Code, redeemRecorder.Body.String())
 	}
+	var envelope struct {
+		OrganizationRef string          `json:"organizationRef"`
+		Digest          string          `json:"digest"`
+		Data            json.RawMessage `json:"data"`
+	}
+	if err := json.Unmarshal(redeemRecorder.Body.Bytes(), &envelope); err != nil {
+		t.Fatalf("decode export envelope: %v", err)
+	}
+	sum := sha256.Sum256(envelope.Data)
+	if envelope.OrganizationRef != orgRef || envelope.Digest != "sha256:"+hex.EncodeToString(sum[:]) {
+		t.Fatalf("export digest mismatch: ref=%s digest=%s computed=%s", envelope.OrganizationRef, envelope.Digest, hex.EncodeToString(sum[:]))
+	}
+
 	recorder, _ = do(t, handler, http.MethodGet, "/platform/v1/exports/"+exportRef, "")
 	if recorder.Code != http.StatusGone {
 		t.Fatalf("second redeem status=%d, want 410", recorder.Code)
