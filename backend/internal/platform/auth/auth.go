@@ -305,7 +305,8 @@ func (a *Authenticator) organizationFromClaims(
 		claim := organizations[selected]
 		org, err := a.tenants.ResolveOrganization(ctx, issuer, claim.ID, selected)
 		if errors.Is(err, tenant.ErrNotFound) {
-			return tenant.Organization{}, status.Error(codes.Unauthenticated, "organization is not registered in devmaster")
+			return tenant.Organization{}, status.Error(codes.Unauthenticated,
+				"organization is not registered in devmaster")
 		}
 		if err != nil {
 			return tenant.Organization{}, status.Errorf(codes.Internal, "resolve organization: %v", err)
