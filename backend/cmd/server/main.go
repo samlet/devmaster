@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -34,6 +35,7 @@ import (
 	sprintapplication "github.com/xiaofeiwu/devmaster/backend/internal/sprint/application"
 	grpctransport "github.com/xiaofeiwu/devmaster/backend/internal/transport/grpc"
 	httptransport "github.com/xiaofeiwu/devmaster/backend/internal/transport/http"
+	platformtransport "github.com/xiaofeiwu/devmaster/backend/internal/transport/platform"
 	versionpostgres "github.com/xiaofeiwu/devmaster/backend/internal/version/adapter/postgres"
 	versionapplication "github.com/xiaofeiwu/devmaster/backend/internal/version/application"
 	workitempostgres "github.com/xiaofeiwu/devmaster/backend/internal/workitem/adapter/postgres"
@@ -167,7 +169,7 @@ func run() error {
 		}).Handler(),
 	}
 
-	errCh := make(chan error, 2)
+	errCh := make(chan error, 3)
 	go func() {
 		logger.Info("gRPC listening", slog.String("address", cfg.Server.GRPCAddress))
 		if err := grpcServer.Serve(grpcListener); err != nil && !errors.Is(err, grpc.ErrServerStopped) {
@@ -181,6 +183,30 @@ func run() error {
 		}
 	}()
 
+	var platformServer *http.Server
+	if strings.TrimSpace(cfg.Platform.Addr) != "" {
+		if !platformtransport.IsLoopback(cfg.Platform.Addr) &&
+			(strings.TrimSpace(cfg.Platform.TLSCertFile) == "" || strings.TrimSpace(cfg.Platform.TLSKeyFile) == "") {
+			return fmt.Errorf("platform.addr %s is not loopback; TLS cert/key are required", cfg.Platform.Addr)
+		}
+		platformServer = &http.Server{
+			Addr:    cfg.Platform.Addr,
+			Handler: platformtransport.New(tenants, cfg.Platform.Token, logger).Handler(),
+		}
+		go func() {
+			logger.Info("platform API listening", slog.String("address", cfg.Platform.Addr))
+			var err error
+			if cfg.Platform.TLSCertFile != "" {
+				err = platformServer.ListenAndServeTLS(cfg.Platform.TLSCertFile, cfg.Platform.TLSKeyFile)
+			} else {
+				err = platformServer.ListenAndServe()
+			}
+			if err != nil && !errors.Is(err, http.ErrServerClosed) {
+				errCh <- fmt.Errorf("serve platform API: %w", err)
+			}
+		}()
+	}
+
 	select {
 	case <-ctx.Done():
 		logger.Info("shutdown requested")
@@ -192,6 +218,9 @@ func run() error {
 	defer shutdownCancel()
 	grpcServer.GracefulStop()
 	_ = httpServer.Shutdown(shutdownCtx)
+	if platformServer != nil {
+		_ = platformServer.Shutdown(shutdownCtx)
+	}
 	return nil
 }
 

@@ -132,3 +132,10 @@ subject_registry:
   # DEVMASTER_SUBJECT_REGISTRY_TOKEN 注入，不写进仓库。
   service_token: ""
   timeout: 5s
+
+# Cloud Pivot 平台面：本地默认不挂载；需要联调开户时打开。
+# platform:
+#   addr: 127.0.0.1:8292
+#   token: devmaster-platform-local-token-0123456789
+#   tls_cert_file: ""
+#   tls_key_file: ""

@@ -34,6 +34,7 @@ type Config struct {
 	Gitea        GiteaConfig           `yaml:"gitea"`
 	Notify       NotifyConfig          `yaml:"notify"`
 	Artifact     ArtifactConfig        `yaml:"artifact"`
+	Platform     PlatformConfig        `yaml:"platform"`
 	Subjects     SubjectRegistryConfig `yaml:"subject_registry"`
 	Integrations IntegrationConfig     `yaml:"integrations"`
 	// Suite 是套件（suite/）契约生产配置（当前 = C-C 劳务双发）。
@@ -132,6 +133,14 @@ func (c AuthConfig) PrimaryIssuer() string {
 		return ""
 	}
 	return issuers[0].Issuer
+}
+
+// PlatformConfig 是 Cloud Pivot 平台面监听器。Addr 为空时不挂载。
+type PlatformConfig struct {
+	Addr        string `yaml:"addr"`
+	Token       string `yaml:"token"`
+	TLSCertFile string `yaml:"tls_cert_file"`
+	TLSKeyFile  string `yaml:"tls_key_file"`
 }
 
 type NATSConfig struct {
@@ -395,6 +404,10 @@ func applyEnv(cfg *Config) {
 	setString(&cfg.Artifact.TenantID, "DEVMASTER_ARTIFACT_TENANT_ID")
 	setString(&cfg.Artifact.OrganizationID, "DEVMASTER_ARTIFACT_ORGANIZATION_ID")
 	setString(&cfg.Artifact.Namespace, "DEVMASTER_ARTIFACT_NAMESPACE")
+	setString(&cfg.Platform.Addr, "DEVMASTER_PLATFORM_ADDR")
+	setString(&cfg.Platform.Token, "DEVMASTER_PLATFORM_TOKEN")
+	setString(&cfg.Platform.TLSCertFile, "DEVMASTER_PLATFORM_TLS_CERT_FILE")
+	setString(&cfg.Platform.TLSKeyFile, "DEVMASTER_PLATFORM_TLS_KEY_FILE")
 	setBool(&cfg.Subjects.Enabled, "DEVMASTER_SUBJECT_REGISTRY_ENABLED")
 	setString(&cfg.Subjects.Address, "DEVMASTER_SUBJECT_REGISTRY_ADDRESS")
 	setString(&cfg.Subjects.ServiceToken, "DEVMASTER_SUBJECT_REGISTRY_TOKEN")
@@ -435,6 +448,13 @@ func (c Config) Validate() error {
 		if !c.Artifact.Enabled {
 			return errors.New("artifact.enabled must be true in production")
 		}
+	}
+	if strings.TrimSpace(c.Platform.Addr) != "" && strings.TrimSpace(c.Platform.Token) == "" {
+		return errors.New("platform.token is required when platform.addr is set")
+	}
+	if strings.TrimSpace(c.Platform.Addr) != "" && (strings.TrimSpace(c.Platform.TLSCertFile) == "") !=
+		(strings.TrimSpace(c.Platform.TLSKeyFile) == "") {
+		return errors.New("platform.tls_cert_file and platform.tls_key_file must be set together")
 	}
 	if c.Artifact.Enabled {
 		if strings.TrimSpace(c.Artifact.Address) == "" ||

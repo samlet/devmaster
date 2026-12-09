@@ -1,0 +1,88 @@
+package platform_test
+
+import (
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/google/uuid"
+
+	"github.com/xiaofeiwu/devmaster/backend/internal/platform/dbtest"
+	"github.com/xiaofeiwu/devmaster/backend/internal/platform/tenant"
+	platformhttp "github.com/xiaofeiwu/devmaster/backend/internal/transport/platform"
+)
+
+func TestProvisionLifecycleIdempotency(t *testing.T) {
+	dbtest.Require(t)
+	dbtest.Cleanup(t)
+	db := dbtest.ControlDB(t)
+	server := platformhttp.New(tenant.NewStore(db), "platform-secret", slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler := server.Handler()
+
+	code := "it-" + uuid.NewString()[:8]
+	tenantRef := "tenant_" + uuid.NewString()
+	provisionKey := "sub-" + uuid.NewString() + "/1"
+	body := func(code string) string {
+		payload := map[string]any{
+			"tenantRef":      tenantRef,
+			"provisionKey":   provisionKey,
+			"code":           code,
+			"displayName":    "集成测试租户",
+			"subscriptionId": "sub-1",
+			"admin": map[string]any{
+				"issuer":   "https://idp.example.com/realms/orchard",
+				"subjects": []string{"admin-1"},
+			},
+		}
+		raw, _ := json.Marshal(payload)
+		return string(raw)
+	}
+
+	recorder, payload := do(t, handler, http.MethodPost, "/platform/v1/tenants", body(code))
+	if recorder.Code != http.StatusCreated {
+		t.Fatalf("provision status=%d body=%s", recorder.Code, recorder.Body.String())
+	}
+	if payload["created"] != true || payload["organizationRef"] == "" {
+		t.Fatalf("provision payload=%v", payload)
+	}
+	orgRef := payload["organizationRef"].(string)
+
+	recorder, payload = do(t, handler, http.MethodPost, "/platform/v1/tenants", body(code))
+	if recorder.Code != http.StatusOK || payload["created"] != false {
+		t.Fatalf("replay status=%d payload=%v", recorder.Code, payload)
+	}
+
+	recorder, _ = do(t, handler, http.MethodPost, "/platform/v1/tenants", body(code+"-other"))
+	if recorder.Code != http.StatusConflict {
+		t.Fatalf("same key different body status=%d", recorder.Code)
+	}
+
+	recorder, payload = do(t, handler, http.MethodPost, "/platform/v1/tenants/"+orgRef+"/deactivate", "")
+	if recorder.Code != http.StatusOK || payload["status"] != tenant.StatusSuspended || payload["changed"] != true {
+		t.Fatalf("deactivate status=%d payload=%v", recorder.Code, payload)
+	}
+	recorder, payload = do(t, handler, http.MethodPost, "/platform/v1/tenants/"+orgRef+"/deactivate", "")
+	if recorder.Code != http.StatusOK || payload["changed"] != false {
+		t.Fatalf("repeat deactivate status=%d payload=%v", recorder.Code, payload)
+	}
+	recorder, payload = do(t, handler, http.MethodPost, "/platform/v1/tenants/"+orgRef+"/resume", "")
+	if recorder.Code != http.StatusOK || payload["status"] != tenant.StatusActive || payload["changed"] != true {
+		t.Fatalf("resume status=%d payload=%v", recorder.Code, payload)
+	}
+}
+
+func do(t *testing.T, handler http.Handler, method, path, body string) (*httptest.ResponseRecorder, map[string]any) {
+	t.Helper()
+	request := httptest.NewRequest(method, path, strings.NewReader(body))
+	request.Header.Set("Authorization", "Bearer platform-secret")
+	request.Header.Set("Content-Type", "application/json")
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	var payload map[string]any
+	_ = json.Unmarshal(recorder.Body.Bytes(), &payload)
+	return recorder, payload
+}

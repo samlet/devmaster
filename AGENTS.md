@@ -148,7 +148,7 @@ github.com/xiaofeiwu/subject-registry  => ../../../portals/subject-registry
   策略读 `app.organization_id`;运行时角色 `devmaster_app` 非 owner、非 superuser、
   `NOBYPASSRLS`,启动时会校验角色与策略。
 - **SaaS 控制面已建根与成员**:有 `organizations` / `organization_members` /
-  `organization_external_refs` / `organization_repos`;仍缺生命周期、平台开户/停用/导出 API。
+  `organization_external_refs` / `organization_repos`;平台开户/停用/恢复 API 已建（`/platform/v1/tenants`）；导出/席位与生命周期收尾仍待做。
   不要把当前状态当成已完成的多租户。
 - 数据库按用途拆 DSN:`runtime`(业务)、`control`(租户根/成员)、`relay`(outbox,唯一 BYPASSRLS)。
   进程启动会拒绝 superuser/BYPASSRLS/owner 的运行角色；gRPC 写方法按 `MethodRules.Write`

@@ -1,0 +1,191 @@
+// Package platform 是 Cloud Pivot 调 devmaster 的平台面 HTTP 入口。
+//
+// 它只做三件事：静态 Bearer 认证、请求形状校验、把动作交给 tenant.Store。
+// 租户生命周期与幂等都在 control 库的事务里完成（tenant.Provision/SetStatus）。
+package platform
+
+import (
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"strings"
+
+	"github.com/xiaofeiwu/devmaster/backend/internal/platform/tenant"
+)
+
+type Server struct {
+	store  *tenant.Store
+	token  string
+	logger *slog.Logger
+}
+
+func New(store *tenant.Store, token string, logger *slog.Logger) *Server {
+	return &Server{store: store, token: strings.TrimSpace(token), logger: logger}
+}
+
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /platform/v1/tenants", s.handleProvision)
+	mux.HandleFunc("POST /platform/v1/tenants/{ref}/deactivate", s.handleDeactivate)
+	mux.HandleFunc("POST /platform/v1/tenants/{ref}/resume", s.handleResume)
+	return s.auth(mux)
+}
+
+func (s *Server) auth(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if s.token == "" {
+			http.Error(w, "platform api is not configured", http.StatusServiceUnavailable)
+			return
+		}
+		header := strings.TrimSpace(r.Header.Get("Authorization"))
+		const prefix = "Bearer "
+		if !strings.HasPrefix(header, prefix) ||
+			subtle.ConstantTimeCompare([]byte(strings.TrimSpace(header[len(prefix):])), []byte(s.token)) != 1 {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) handleProvision(w http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	if err != nil {
+		http.Error(w, "read body failed", http.StatusBadRequest)
+		return
+	}
+	var payload struct {
+		TenantRef      string `json:"tenantRef"`
+		ProvisionKey   string `json:"provisionKey"`
+		Code           string `json:"code"`
+		DisplayName    string `json:"displayName"`
+		Plan           string `json:"plan"`
+		SubscriptionID string `json:"subscriptionId"`
+		Admin          struct {
+			Issuer   string   `json:"issuer"`
+			Subjects []string `json:"subjects"`
+		} `json:"admin"`
+		Keycloak struct {
+			OrganizationID string `json:"organizationId"`
+			Alias          string `json:"alias"`
+		} `json:"keycloak"`
+	}
+	if err := json.Unmarshal(body, &payload); err != nil {
+		http.Error(w, "invalid json body", http.StatusBadRequest)
+		return
+	}
+	if payload.ProvisionKey == "" {
+		payload.ProvisionKey = strings.TrimSpace(r.Header.Get("Idempotency-Key"))
+	}
+	payload.TenantRef = strings.TrimSpace(payload.TenantRef)
+	payload.ProvisionKey = strings.TrimSpace(payload.ProvisionKey)
+	payload.Code = strings.ToLower(strings.TrimSpace(payload.Code))
+	if payload.DisplayName == "" {
+		payload.DisplayName = payload.Code
+	}
+	hash := sha256.Sum256(body)
+	result, err := s.store.Provision(r.Context(), tenant.ProvisionInput{
+		TenantRef:        payload.TenantRef,
+		ProvisionKey:     payload.ProvisionKey,
+		Code:             payload.Code,
+		DisplayName:      payload.DisplayName,
+		Plan:             payload.Plan,
+		SubscriptionID:   payload.SubscriptionID,
+		AdminIssuer:      payload.Admin.Issuer,
+		AdminSubjects:    payload.Admin.Subjects,
+		KeycloakOrgID:    payload.Keycloak.OrganizationID,
+		KeycloakOrgAlias: payload.Keycloak.Alias,
+		RequestHash:      hash,
+		Actor:            actor(r),
+	})
+	if err != nil {
+		s.writeError(w, err)
+		return
+	}
+	status := http.StatusOK
+	if result.Created {
+		status = http.StatusCreated
+	}
+	writeJSON(w, status, map[string]any{
+		"organizationRef": result.Organization.Ref(),
+		"code":            result.Organization.Code,
+		"status":          result.Organization.Status,
+		"tenantRef":       result.TenantRef,
+		"created":         result.Created,
+	})
+}
+
+func (s *Server) handleDeactivate(w http.ResponseWriter, r *http.Request) {
+	s.handleStatus(w, r, tenant.StatusSuspended, "SUSPEND")
+}
+
+func (s *Server) handleResume(w http.ResponseWriter, r *http.Request) {
+	s.handleStatus(w, r, tenant.StatusActive, "RESUME")
+}
+
+func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, status, action string) {
+	ref := strings.TrimSpace(r.PathValue("ref"))
+	result, changed, err := s.store.SetStatus(r.Context(), ref, status, action, actor(r))
+	if err != nil {
+		s.writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"organizationRef": result.Organization.Ref(),
+		"code":            result.Organization.Code,
+		"status":          result.Organization.Status,
+		"tenantRef":       result.TenantRef,
+		"changed":         changed,
+	})
+}
+
+func (s *Server) writeError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, tenant.ErrInvalid):
+		http.Error(w, err.Error(), http.StatusBadRequest)
+	case errors.Is(err, tenant.ErrNotFound):
+		http.Error(w, "tenant not found", http.StatusNotFound)
+	case errors.Is(err, tenant.ErrConflict):
+		http.Error(w, err.Error(), http.StatusConflict)
+	default:
+		if s.logger != nil {
+			s.logger.Error("platform tenant action failed", slog.String("error", err.Error()))
+		}
+		http.Error(w, "internal error", http.StatusInternalServerError)
+	}
+}
+
+func actor(r *http.Request) string {
+	value := strings.TrimSpace(r.Header.Get("X-Platform-Actor"))
+	if value == "" {
+		return "platform"
+	}
+	return value
+}
+
+func writeJSON(w http.ResponseWriter, status int, payload any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(payload)
+}
+
+// IsLoopback 供 cmd/server 判断非 loopback 是否必须配 TLS。
+func IsLoopback(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return false
+	}
+	if host == "" {
+		return false
+	}
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}

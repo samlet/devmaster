@@ -33,8 +33,11 @@ GRANT SELECT ON organizations, organization_members TO devmaster_app;
 GRANT USAGE ON SCHEMA public TO devmaster_control;
 GRANT SELECT, INSERT, UPDATE, DELETE ON
     organizations, organization_members,
-    organization_external_refs, organization_repos
+    organization_external_refs, organization_repos,
+    platform_tenant_provisions, platform_tenant_bindings,
+    tenant_export_deliveries, platform_tenant_audit_events
 TO devmaster_control;
+GRANT USAGE, SELECT ON SEQUENCE platform_tenant_audit_events_id_seq TO devmaster_control;
 
 -- relay：唯一跨租户角色，只授 outbox 的领取与标记。
 GRANT USAGE ON SCHEMA public TO devmaster_relay;
