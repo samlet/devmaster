@@ -27,6 +27,7 @@ type ProvisionInput struct {
 	DisplayName      string
 	Plan             string
 	SubscriptionID   string
+	CompanyRef       string
 	AdminIssuer      string
 	AdminSubjects    []string
 	KeycloakOrgID    string
@@ -173,6 +174,18 @@ func (s *Store) Provision(ctx context.Context, in ProvisionInput) (ProvisionResu
 	if strings.TrimSpace(in.SubscriptionID) != "" {
 		subscriptionID = strings.TrimSpace(in.SubscriptionID)
 	}
+	if strings.TrimSpace(in.CompanyRef) != "" {
+		_, err = tx.ExecContext(ctx, `
+			INSERT INTO organization_external_refs (organization_id, system, external_id)
+			VALUES ($1, 'ppm', $2)
+			ON CONFLICT (organization_id, system) DO UPDATE
+			SET external_id = excluded.external_id, updated_at = now()`,
+			orgID, strings.TrimSpace(in.CompanyRef))
+		if err != nil {
+			return ProvisionResult{}, translateTenantError(err, "insert ppm external ref")
+		}
+	}
+
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO platform_tenant_bindings (tenant_ref, organization_id, subscription_id, state)
 		VALUES ($1, $2, $3, 'READY')`,
@@ -194,6 +207,7 @@ func (s *Store) Provision(ctx context.Context, in ProvisionInput) (ProvisionResu
 		"tenant_ref":      in.TenantRef,
 		"code":            in.Code,
 		"subscription_id": in.SubscriptionID,
+		"company_ref":     in.CompanyRef,
 	})
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO platform_tenant_audit_events

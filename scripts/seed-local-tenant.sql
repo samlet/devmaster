@@ -16,6 +16,11 @@ INSERT INTO organizations (id, code, name, status)
 VALUES ('00000000-0000-0000-0000-000000000001', 'devmaster-local', 'Devmaster Local', 'ACTIVE')
 ON CONFLICT (id) DO NOTHING;
 
+INSERT INTO organization_external_refs (organization_id, system, external_id)
+VALUES ('00000000-0000-0000-0000-000000000001', 'ppm', :'company_ref')
+ON CONFLICT (organization_id, system) DO UPDATE
+SET external_id = excluded.external_id, updated_at = now();
+
 INSERT INTO organization_members (organization_id, issuer, subject, roles, status)
 VALUES
     ('00000000-0000-0000-0000-000000000001', :'issuer', :'alice_sub',

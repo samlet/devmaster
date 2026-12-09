@@ -93,6 +93,7 @@ seed-local-tenant:
 		-v issuer="$${DEVMASTER_AUTH_ISSUER:-http://127.0.0.1:18281/realms/devmaster}" \
 		-v alice_sub="$${DEVMASTER_ALICE_SUB:-aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa}" \
 		-v bob_sub="$${DEVMASTER_BOB_SUB:-bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb}" \
+		-v company_ref="$${DEVMASTER_SUITE_COMPANY_REF:-C001}" \
 		-f scripts/seed-local-tenant.sql
 
 status:

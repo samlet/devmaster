@@ -76,6 +76,7 @@ func (s *Server) handleProvision(w http.ResponseWriter, r *http.Request) {
 		DisplayName    string `json:"displayName"`
 		Plan           string `json:"plan"`
 		SubscriptionID string `json:"subscriptionId"`
+		CompanyRef     string `json:"companyRef"`
 		Admin          struct {
 			Issuer   string   `json:"issuer"`
 			Subjects []string `json:"subjects"`
@@ -106,6 +107,7 @@ func (s *Server) handleProvision(w http.ResponseWriter, r *http.Request) {
 		DisplayName:      payload.DisplayName,
 		Plan:             payload.Plan,
 		SubscriptionID:   payload.SubscriptionID,
+		CompanyRef:       payload.CompanyRef,
 		AdminIssuer:      payload.Admin.Issuer,
 		AdminSubjects:    payload.Admin.Subjects,
 		KeycloakOrgID:    payload.Keycloak.OrganizationID,

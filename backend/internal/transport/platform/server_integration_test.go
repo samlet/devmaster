@@ -35,6 +35,7 @@ func TestProvisionLifecycleIdempotency(t *testing.T) {
 			"code":           code,
 			"displayName":    "集成测试租户",
 			"subscriptionId": "sub-1",
+			"companyRef":     "C001",
 			"admin": map[string]any{
 				"issuer":   "https://idp.example.com/realms/orchard",
 				"subjects": []string{"admin-1"},
