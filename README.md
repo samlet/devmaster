@@ -155,6 +155,8 @@ assets/           数据包规范与走查数据
 docs/             01 评估 / 02 边界 / 03 架构 / 04 模型 / 06 契约 / 07 工作流
 ```
 
+Cloud Pivot 共享租户登记清单：`deploy/cloud-pivot/devmaster-shared-tenant.json`。
+
 ## 文档
 
 | 文档 | 内容 |

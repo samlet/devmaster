@@ -1,0 +1,48 @@
+{
+  "product_code": "devmaster",
+  "display_name": "Devmaster",
+  "isolation": ["SHARED_TENANT"],
+  "tenancy": {
+    "provision": "/platform/v1/tenants",
+    "deactivate": "/platform/v1/tenants/{ref}/deactivate",
+    "resume": "/platform/v1/tenants/{ref}/resume",
+    "export": "/platform/v1/tenants/{ref}/export",
+    "export_download": "/platform/v1/exports/{ref}",
+    "usage": "/platform/v1/tenants/{ref}/usage",
+    "ref_format": "org_<uuid>"
+  },
+  "tenant_key": {
+    "internal": "organizations.id (uuid, RLS app.organization_id)",
+    "external": "organizations.code (Keycloak Organization alias)",
+    "person_identity": "(issuer, sub) via subject-registry"
+  },
+  "sso": {
+    "issuer": "https://idp.example.com/realms/orchard",
+    "client_id": "devmaster-web",
+    "audience": "devmaster-api",
+    "scopes": ["openid", "profile", "email", "organization"]
+  },
+  "provision_request": {
+    "required": ["tenantRef", "provisionKey", "code", "admin.issuer", "admin.subjects"],
+    "optional": ["subscriptionId", "companyRef", "approverTenantId", "artifactOrgId", "keycloak.organizationId", "keycloak.alias"],
+    "idempotency": "provisionKey = <subscription_id>/1; same key + same body returns same org; same key + different body 409"
+  },
+  "seats": {
+    "billing_source": "Keycloak Organization members (P4 integration)",
+    "local_projection": "organization_members",
+    "usage_endpoint": "/platform/v1/tenants/{ref}/usage"
+  },
+  "isolation_evidence": {
+    "rls": "19 tables ENABLE + FORCE ROW LEVEL SECURITY; app.organization_id GUC per transaction",
+    "roles": "owner / runtime / control / relay; relay is the only BYPASSRLS role and only for outbox",
+    "runtime_check": "process startup rejects superuser / BYPASSRLS / owner / public CREATE",
+    "acceptance": "make saas-acceptance",
+    "preflight": "make saas-preflight"
+  },
+  "limits": {
+    "shared_database": true,
+    "dedicated_deployment": false,
+    "per_tenant_pitr": false,
+    "export": "application-level, one-time download, 30m expiry"
+  }
+}

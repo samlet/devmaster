@@ -56,6 +56,10 @@ DEVMASTER_OIDC_REDIRECT_URI=https://devmaster.example.com/api/auth/callback
 4. Cloud Pivot 开户时把 `keycloak.organizationId` / `alias`、`admin.subjects` 传给 devmaster；devmaster 只登记本地成员与映射。
 5. 首登验证：token 有 `organization: {alias: {id}}`；无本地成员应被拒绝；多组织必须选一个。
 
+## 3.1 Cloud Pivot 登记
+
+产品适配清单在 `deploy/cloud-pivot/devmaster-shared-tenant.json`：`isolation=SHARED_TENANT`、平台端点、tenant_key、SSO、开户请求字段、席位与隔离证据。Cloud Pivot 侧的 `ProductAdapterRelease` 与 `shared_runtime_target` 以它为输入登记。
+
 ## 4. 启用顺序
 
 ```text
