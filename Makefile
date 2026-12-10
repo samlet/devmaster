@@ -98,7 +98,7 @@ saas-acceptance:
 	python3 scripts/saas_two_tenant_acceptance.py
 
 agent-runner:
-	cd backend && go run ./cmd/agent-runner -command "$(AGENT_COMMAND)"
+	cd backend && go run ./cmd/agent-runner -allow-shell -command "$(AGENT_COMMAND)"
 
 agent-acceptance:
 	python3 scripts/agent_poc_acceptance.py

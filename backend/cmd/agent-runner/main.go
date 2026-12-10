@@ -37,6 +37,7 @@ func main() {
 func run() error {
 	address := flag.String("server", "127.0.0.1:50091", "devmaster gRPC address")
 	command := flag.String("command", "", "shell command to execute for the claimed task")
+	allowShell := flag.Bool("allow-shell", false, "allow sh -c; production should run a sandboxed tool instead")
 	itemID := flag.String("item", "", "specific work item UUID (default: first assigned TODO/OPEN)")
 	leaseSeconds := flag.Int("lease", 120, "claim lease seconds")
 	renewEvery := flag.Duration("renew", 30*time.Second, "heartbeat interval")
@@ -47,6 +48,9 @@ func run() error {
 	flag.Parse()
 	if strings.TrimSpace(*command) == "" {
 		return errors.New("-command is required")
+	}
+	if !*allowShell {
+		return errors.New("-allow-shell is required for the reference shell runner; production should run a sandboxed tool")
 	}
 	token := strings.TrimSpace(os.Getenv("DEVMASTER_AGENT_TOKEN"))
 	if token == "" {
@@ -269,8 +273,20 @@ func runCommand(ctx context.Context, command string, timeout time.Duration) ([]b
 	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(runCtx, "sh", "-c", command)
-	cmd.Env = os.Environ()
+	// 只透传最小环境，避免把 agent token 或生产凭据泄漏给子进程。
+	cmd.Env = safeEnv()
 	return cmd.CombinedOutput()
+}
+
+func safeEnv() []string {
+	names := []string{"PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "SHELL"}
+	env := make([]string, 0, len(names))
+	for _, name := range names {
+		if value, ok := os.LookupEnv(name); ok {
+			env = append(env, name+"="+value)
+		}
+	}
+	return env
 }
 
 func newRunID() string {

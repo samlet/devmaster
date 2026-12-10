@@ -47,7 +47,7 @@ go run ./cmd/agent-runner \
 | 参数 | 默认 | 说明 |
 | --- | --- | --- |
 | `-server` | `127.0.0.1:50091` | devmaster gRPC |
-| `-command` | 必填 | 本地 `sh -c` 执行；生产应换成受控工具 |
+| `-command` | 必填 | 本地 `sh -c` 执行；必须显式 `-allow-shell`，生产应换成受控工具 |
 | `-item` | 空 | 指定工作项；空则取第一个 assigned TODO/OPEN |
 | `-lease` | 120 | claim 租约秒 |
 | `-renew` | 30s | 心跳间隔 |
@@ -55,6 +55,7 @@ go run ./cmd/agent-runner \
 | `-run-key` | hash(item, command) | 幂等键；同 key 重入返回同一 run |
 | `-new-run` | false | 同一 item/command 强制开新 run |
 | `-no-worklog` | false | 不记工时 |
+| `-allow-shell` | false | 允许 `sh -c`；默认关闭，生产应使用沙箱化工具 |
 
 `agent_runs` 台账记录 `status/run_key/command/exit_code/summary/started_at/finished_at`；
 评论/工时通过 `agent_run_id` 同组织外键关联到 run，同时保留 `[agent-run:<id>]` 文本便于人读。
@@ -94,4 +95,6 @@ done: item=AGENT-2 status=IN_REVIEW
 
 - runner 是参考实现，不是 devmaster 核心；不应把 shell 执行放进 server。
 - 生产 agent 应在独立进程/沙箱运行，只拿 devmaster API token 和任务所需的最小工具权限。
+- runner 默认拒绝 shell；必须显式 `-allow-shell`。子进程环境只透传
+  `PATH/HOME/TMPDIR/LANG/LC_ALL/SHELL`，不会带上 `DEVMASTER_AGENT_TOKEN` 或生产凭据。
 - `agent_runs` 已建；评论/工时已有 `agent_run_id` 外键。
