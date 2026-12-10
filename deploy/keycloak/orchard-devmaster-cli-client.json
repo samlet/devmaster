@@ -26,5 +26,13 @@
         "userinfo.token.claim": "false"
       }
     }
+  ],
+  "defaultClientScopes": [
+    "basic",
+    "profile",
+    "email",
+    "roles",
+    "web-origins",
+    "acr"
   ]
 }

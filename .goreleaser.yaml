@@ -1,0 +1,57 @@
+version: 2
+
+project_name: devmaster
+
+builds:
+  - id: devmaster
+    dir: backend
+    main: ./cmd/devmaster
+    binary: devmaster
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - darwin
+      - linux
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w
+      - -X main.cliVersion={{ .Version }}
+      - -X main.cliCommit={{ .ShortCommit }}
+
+archives:
+  - id: devmaster
+    formats:
+      - tar.gz
+    name_template: >-
+      {{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}
+    files:
+      - LICENSE*
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"
+
+brews:
+  - name: devmaster
+    repository:
+      owner: xiaofeiwu
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+    directory: Formula
+    homepage: "https://github.com/xiaofeiwu/devmaster"
+    description: "devmaster CLI：工作项、claim、agent run 与进度回报"
+    license: "Apache-2.0"
+    install: |
+      bin.install "devmaster"
+    test: |
+      system "#{bin}/devmaster", "version"

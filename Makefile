@@ -113,6 +113,9 @@ cli-e2e:
 agent-runner:
 	cd backend && go run ./cmd/agent-runner -allow-shell -command "$(AGENT_COMMAND)"
 
+agent-runner-acceptance:
+	scripts/agent_runner_acceptance.sh
+
 agent-acceptance:
 	python3 scripts/agent_poc_acceptance.py
 

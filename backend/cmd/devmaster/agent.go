@@ -29,10 +29,12 @@ func runAgent(ctx context.Context, cfg settings, args []string) int {
 	case "claim":
 		fs := newFlagSet("agent claim")
 		lease := fs.Int("lease", 300, "lease seconds")
+		jsonOut := addJSONFlag(fs, cfg)
 		positional, err := parseFlagsAndArgs(fs, args[1:], map[string]bool{"lease": true})
 		if err != nil {
 			return fail(usageError{err.Error()})
 		}
+		applyJSON(*jsonOut, &cfg)
 		if len(positional) == 0 {
 			return fail(usageError{"agent claim <KEY|UUID>"})
 		}
@@ -53,10 +55,12 @@ func runAgent(ctx context.Context, cfg settings, args []string) int {
 		fs := newFlagSet("agent renew")
 		token := fs.String("token", "", "lease token")
 		lease := fs.Int("lease", 300, "lease seconds")
+		jsonOut := addJSONFlag(fs, cfg)
 		positional, err := parseFlagsAndArgs(fs, args[1:], map[string]bool{"token": true, "lease": true})
 		if err != nil {
 			return fail(usageError{err.Error()})
 		}
+		applyJSON(*jsonOut, &cfg)
 		if len(positional) == 0 || *token == "" {
 			return fail(usageError{"agent renew <KEY|UUID> --token LEASE"})
 		}
@@ -72,10 +76,12 @@ func runAgent(ctx context.Context, cfg settings, args []string) int {
 	case "release":
 		fs := newFlagSet("agent release")
 		token := fs.String("token", "", "lease token")
+		jsonOut := addJSONFlag(fs, cfg)
 		positional, err := parseFlagsAndArgs(fs, args[1:], map[string]bool{"token": true})
 		if err != nil {
 			return fail(usageError{err.Error()})
 		}
+		applyJSON(*jsonOut, &cfg)
 		if len(positional) == 0 || *token == "" {
 			return fail(usageError{"agent release <KEY|UUID> --token LEASE"})
 		}
@@ -89,10 +95,17 @@ func runAgent(ctx context.Context, cfg settings, args []string) int {
 		fmt.Println("claim released")
 		return 0
 	case "runs":
-		if len(args) < 2 {
+		fs := newFlagSet("agent runs")
+		jsonOut := addJSONFlag(fs, cfg)
+		positional, err := parseFlagsAndArgs(fs, args[1:], map[string]bool{})
+		if err != nil {
+			return fail(usageError{err.Error()})
+		}
+		if len(positional) == 0 {
 			return fail(usageError{"agent runs <KEY|UUID>"})
 		}
-		item, err := client.GetWorkItem(ctx, args[1])
+		applyJSON(*jsonOut, &cfg)
+		item, err := client.GetWorkItem(ctx, positional[0])
 		if err != nil {
 			return fail(err)
 		}

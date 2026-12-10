@@ -10,7 +10,10 @@ import (
 	devmaster "github.com/xiaofeiwu/devmaster/backend/client"
 )
 
-const cliVersion = "0.1.0-poc"
+var (
+	cliVersion = "0.1.0-poc"
+	cliCommit  = "dev"
+)
 
 func main() {
 	os.Exit(run(os.Args[1:]))
@@ -75,7 +78,7 @@ func run(args []string) int {
 	case "versions":
 		return runVersion(ctx, cfg, args[1:])
 	case "version":
-		fmt.Printf("devmaster %s\n", cliVersion)
+		fmt.Printf("devmaster %s (%s)\n", cliVersion, cliCommit)
 		return 0
 	case "help":
 		printUsage()

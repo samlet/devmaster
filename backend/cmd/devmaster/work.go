@@ -56,9 +56,11 @@ func runWork(ctx context.Context, cfg settings, args []string) int {
 		statuses := fs.String("status", "", "comma separated statuses")
 		query := fs.String("query", "", "search query")
 		limit := fs.Int("limit", 20, "page size")
+		jsonOut := addJSONFlag(fs, cfg)
 		if err := fs.Parse(args[1:]); err != nil {
 			return fail(usageError{err.Error()})
 		}
+		applyJSON(*jsonOut, &cfg)
 		opts := listOptions(*mine, *statuses, *query, int32(*limit))
 		response, err := client.ListWorkItems(ctx, opts)
 		if err != nil {
@@ -66,10 +68,17 @@ func runWork(ctx context.Context, cfg settings, args []string) int {
 		}
 		return outputWorkItems(cfg, response.WorkItems)
 	case "get":
-		if len(args) < 2 {
+		fs := newFlagSet("work get")
+		jsonOut := addJSONFlag(fs, cfg)
+		positional, err := parseFlagsAndArgs(fs, args[1:], map[string]bool{})
+		if err != nil {
+			return fail(usageError{err.Error()})
+		}
+		if len(positional) == 0 {
 			return fail(usageError{"work get <KEY|UUID>"})
 		}
-		item, err := client.GetWorkItem(ctx, args[1])
+		applyJSON(*jsonOut, &cfg)
+		item, err := client.GetWorkItem(ctx, positional[0])
 		if err != nil {
 			return fail(err)
 		}
@@ -84,9 +93,11 @@ func runWork(ctx context.Context, cfg settings, args []string) int {
 		assignee := fs.String("assignee", "", "assignee subject")
 		issuer := fs.String("issuer", "", "assignee issuer")
 		key := fs.String("idempotency-key", "", "idempotency key")
+		jsonOut := addJSONFlag(fs, cfg)
 		if err := fs.Parse(args[1:]); err != nil {
 			return fail(usageError{err.Error()})
 		}
+		applyJSON(*jsonOut, &cfg)
 		if *product == "" || *title == "" {
 			return fail(usageError{"--product and --title are required"})
 		}
@@ -105,12 +116,14 @@ func runWork(ctx context.Context, cfg settings, args []string) int {
 		issuer := fs.String("issuer", "", "assignee issuer")
 		version := fs.Int64("version", 0, "expected version (0 = fetch current)")
 		key := fs.String("idempotency-key", "", "idempotency key")
+		jsonOut := addJSONFlag(fs, cfg)
 		positional, err := parseFlagsAndArgs(fs, args[1:], map[string]bool{
 			"member": true, "issuer": true, "version": true, "idempotency-key": true,
 		})
 		if err != nil {
 			return fail(usageError{err.Error()})
 		}
+		applyJSON(*jsonOut, &cfg)
 		if len(positional) == 0 {
 			return fail(usageError{"work assign <KEY>"})
 		}
@@ -136,12 +149,14 @@ func runWork(ctx context.Context, cfg settings, args []string) int {
 		comment := fs.String("comment", "", "transition comment")
 		version := fs.Int64("version", 0, "expected version (0 = fetch current)")
 		key := fs.String("idempotency-key", "", "idempotency key")
+		jsonOut := addJSONFlag(fs, cfg)
 		positional, err := parseFlagsAndArgs(fs, args[1:], map[string]bool{
 			"to": true, "comment": true, "version": true, "idempotency-key": true,
 		})
 		if err != nil {
 			return fail(usageError{err.Error()})
 		}
+		applyJSON(*jsonOut, &cfg)
 		if len(positional) == 0 || *to == "" {
 			return fail(usageError{"work transition <KEY> --to STATUS"})
 		}
@@ -165,12 +180,14 @@ func runWork(ctx context.Context, cfg settings, args []string) int {
 		fs := newFlagSet("work comment")
 		body := fs.String("body", "", "comment body")
 		key := fs.String("idempotency-key", "", "idempotency key")
+		jsonOut := addJSONFlag(fs, cfg)
 		positional, err := parseFlagsAndArgs(fs, args[1:], map[string]bool{
 			"body": true, "idempotency-key": true,
 		})
 		if err != nil {
 			return fail(usageError{err.Error()})
 		}
+		applyJSON(*jsonOut, &cfg)
 		if len(positional) == 0 || *body == "" {
 			return fail(usageError{"work comment <KEY> --body TEXT"})
 		}
@@ -191,9 +208,11 @@ func runWork(ctx context.Context, cfg settings, args []string) int {
 		product := fs.String("product", "", "product UUID")
 		query := fs.String("query", "", "search query")
 		limit := fs.Int("limit", 20, "page size")
+		jsonOut := addJSONFlag(fs, cfg)
 		if err := fs.Parse(args[1:]); err != nil {
 			return fail(usageError{err.Error()})
 		}
+		applyJSON(*jsonOut, &cfg)
 		if strings.TrimSpace(*query) == "" {
 			return fail(usageError{"work search --query TEXT [--product UUID]"})
 		}
@@ -208,12 +227,14 @@ func runWork(ctx context.Context, cfg settings, args []string) int {
 		date := fs.String("date", time.Now().Format("2006-01-02"), "work date")
 		note := fs.String("note", "", "note")
 		key := fs.String("idempotency-key", "", "idempotency key")
+		jsonOut := addJSONFlag(fs, cfg)
 		positional, err := parseFlagsAndArgs(fs, args[1:], map[string]bool{
 			"minutes": true, "date": true, "note": true, "idempotency-key": true,
 		})
 		if err != nil {
 			return fail(usageError{err.Error()})
 		}
+		applyJSON(*jsonOut, &cfg)
 		if len(positional) == 0 || *minutes <= 0 {
 			return fail(usageError{"work log <KEY> --minutes N"})
 		}
@@ -254,6 +275,9 @@ func newKey(prefix string) string {
 
 func outputWorkItems(cfg settings, items []*devv1.WorkItem) int {
 	if cfg.Output == "json" {
+		if items == nil {
+			items = []*devv1.WorkItem{}
+		}
 		return outputJSON(items)
 	}
 	fmt.Printf("%-12s %-14s %-36s %s\n", "KEY", "STATUS", "ASSIGNEE", "TITLE")

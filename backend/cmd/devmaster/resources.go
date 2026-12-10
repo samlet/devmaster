@@ -18,9 +18,11 @@ func runProduct(ctx context.Context, cfg settings, args []string) int {
 	fs := newFlagSet("product list")
 	status := fs.String("status", "", "product status")
 	limit := fs.Int("limit", 50, "page size")
+	jsonOut := addJSONFlag(fs, cfg)
 	if err := fs.Parse(args); err != nil {
 		return fail(usageError{err.Error()})
 	}
+	applyJSON(*jsonOut, &cfg)
 	client, err := newClient(ctx, cfg)
 	if err != nil {
 		return fail(err)
@@ -45,9 +47,11 @@ func runSprint(ctx context.Context, cfg settings, args []string) int {
 	args = resourceArgs(args)
 	fs := newFlagSet("sprint list")
 	product := fs.String("product", "", "product UUID")
+	jsonOut := addJSONFlag(fs, cfg)
 	if err := fs.Parse(args); err != nil {
 		return fail(usageError{err.Error()})
 	}
+	applyJSON(*jsonOut, &cfg)
 	if strings.TrimSpace(*product) == "" {
 		return fail(usageError{"sprint list --product <UUID>"})
 	}
@@ -75,9 +79,11 @@ func runVersion(ctx context.Context, cfg settings, args []string) int {
 	args = resourceArgs(args)
 	fs := newFlagSet("versions list")
 	product := fs.String("product", "", "product UUID")
+	jsonOut := addJSONFlag(fs, cfg)
 	if err := fs.Parse(args); err != nil {
 		return fail(usageError{err.Error()})
 	}
+	applyJSON(*jsonOut, &cfg)
 	if strings.TrimSpace(*product) == "" {
 		return fail(usageError{"versions list --product <UUID>"})
 	}

@@ -91,6 +91,12 @@ make saas-preflight      # 上线前检查（迁移/RLS/角色/issuer/platform h
 
 `tenant-admin` 是运营 CLI（`list/show/usage/suspend/resume`），见 docs/12。
 
+`devmaster` CLI / Go SDK 见 [docs/16](docs/16-SDK与CLI方案.md)；源码安装：
+
+```bash
+scripts/install-devmaster.sh
+```
+
 发布需要 approver（API `:18090`）与 Gitea（`:3123`）在跑；Gitea 令牌通过
 `DEVMASTER_GITEA_TOKEN` 注入，仓库用 `gitea.owner/repo` 配置。Webhook 地址
 `POST /integrations/gitea/webhook`，secret 与 `gitea.webhook_secret` 一致。

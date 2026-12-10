@@ -22,6 +22,11 @@
   `DEVMASTER_NO_KEYRING=1` 可强制文件模式。
 - `cmd/agent-runner` 已改用 Go SDK，跑通 claim → run → 评论 → IN_REVIEW → release。
 - 真实 token 实测 resource 命令与 SDK runner。
+- **完整 device login 已实测**：CLI 拿到 token、Keycloak 登录/consent 完成、
+  `auth status` 显示 subject 与组织；凭据写入 OS keyring（无文件回退）。
+- 每个 work/agent/resource 命令增加独立 `--json`，不再只依赖全局开关。
+- `.goreleaser.yaml` + `deploy/homebrew/devmaster.rb` 模板 + `scripts/install-devmaster.sh`。
+- `make agent-runner-acceptance` 用真栈跑 建单 → 分配 → TODO → runner → IN_REVIEW。
 
 ## 1. 结论
 
@@ -416,6 +421,22 @@ make cli-e2e        # 需要本地 server + DEVMASTER_TOKEN
 - 独立 `sdk/go` module（外部消费者）；
 - 从 proto 生成 Python/TypeScript 客户端（如确有需求）；
 - CLI 插件机制（租户/运维命令）。
+
+## 9.1 分发
+
+```bash
+# 源码安装
+scripts/install-devmaster.sh
+
+# 发布（本机未安装 goreleaser，配置已入库）
+goreleaser release --clean
+
+# 生成的 Homebrew formula 由 goreleaser 更新到 homebrew-tap
+```
+
+`.goreleaser.yaml` 构建 darwin/linux amd64/arm64，`main.cliVersion`/`main.cliCommit`
+通过 ldflags 注入；`deploy/homebrew/devmaster.rb` 只是占位模板，正式校验和以
+goreleaser 产物为准。
 
 ## 10. 风险
 
