@@ -3,13 +3,17 @@
 面向软件研发的执行事实源：**工作项、冲刺、版本、工时**。参考 Jira 的任务/缺陷/冲刺/版本迭代
 四件套，但只保留其中可被核算的部分，并把它们接进生态的项目与财务链路。
 
-**当前状态：M0–M6 全部落地，链 B/C 闭环，控制台从只读补到可用（2026-10-28）。**
+**当前状态：M0–M6 全部落地，链 B/C 闭环；SaaS 共享租户 P0–P4 已完成（2026-12-10）。**
 产品 / 版本 / 冲刺 / 工作项 / 看板 / 工时 / 报表 / 收件箱八块都能在浏览器里操作，
 设计见 [docs/10](docs/10-控制台设计与任务分解.md)。
 周期时间 / 吞吐 / 累积流图 / 团队负载四个接口 + 日快照表，10 万项实测四项均 < 300ms；
 发布证据由 `SealEvidence` 活动封成 artifact 不可变修订并回读校验字节。口径见
 [docs/05](docs/05-指标与报表口径.md)，存证契约见 [docs/06 §8](docs/06-集成契约与事件设计.md)。
 评估与裁决见 [docs/01](docs/01-方案评估与关键决策.md)，分期见 [docs/01 §8](docs/01-方案评估与关键决策.md)。
+
+SaaS 共享租户已具备组织级 RLS、平台开户/停用/恢复/导出、逐租户集成与 Cloud Pivot 真实开户路径联验。
+方案见 [docs/11](docs/11-SaaS共享租户与RLS改造方案.md)，上线见 [docs/12](docs/12-SaaS上线与回滚手册.md)，
+证据见 [docs/13](docs/13-SaaS实施证据.md)。完整商业/身份控制面工作流与生产启用仍按 docs/12 推进。
 
 ## 定位
 
@@ -77,7 +81,15 @@ make evidence-check      # artifact 存证自检（需 content-api + Keycloak �
 make test-evidence       # 存证验收：新建 / 重放 / 载荷变化三条断言
 make perf-baseline       # 10 万项报表 P95 基线（需 server 在跑）
 make report-snapshot     # 固化报表日快照（DAYS=1 日报 / DAYS=60 回填）
+make report-snapshot-all # 对所有 ACTIVE 组织逐租户跑快照
+make snapshot-all        # 对所有 ACTIVE 组织逐租户写燃尽快照
+make reconcile-all       # 对所有 ACTIVE 组织逐租户对账
+make gitea-reconcile-all # 按 organization_repos 逐租户对账
+make saas-acceptance     # 双租户平台 + RLS 验收（需平台/DB 环境变量）
+make saas-preflight      # 上线前检查（迁移/RLS/角色/issuer/platform health）
 ```
+
+`tenant-admin` 是运营 CLI（`list/show/usage/suspend/resume`），见 docs/12。
 
 发布需要 approver（API `:18090`）与 Gitea（`:3123`）在跑；Gitea 令牌通过
 `DEVMASTER_GITEA_TOKEN` 注入，仓库用 `gitea.owner/repo` 配置。Webhook 地址
@@ -99,7 +111,7 @@ grpcurl -plaintext -d '{"options":{"idempotency_key":"p-1"},"key":"hosp","name":
 
 | 进程 | 作用 | 监听 |
 |---|---|---|
-| `server` | gRPC + HTTP（healthz / metrics / 只读 `/api/*`） | `:50091` / `:8291` |
+| `server` | gRPC + HTTP（healthz / metrics / `/api/*`）+ platform API | `:50091` / `:8291` / `:8292` |
 | `relay` | outbox → JetStream | 无 |
 | `worker` | Temporal worker（Ping + ReleaseWorkflow） | 无 |
 | `consumer` | 消费 `release.submitted` 起发布工作流（inbox 幂等） | 无 |
@@ -107,8 +119,9 @@ grpcurl -plaintext -d '{"options":{"idempotency_key":"p-1"},"key":"hosp","name":
 | `web` | Next.js 控制台（产品 / 工作项 / 看板 / 版本 / 收件箱；可新建与编辑工作项、流转状态、提交发布） | `:3031` |
 | Keycloak | 控制台登录用的 IdP（`devmaster` realm） | `:18281` |
 | `importer` | 数据包导入（一次性，`make seed-dataset`） | 无 |
-| `reconcile` | 事件折叠对账（一次性，`make reconcile`） | 无 |
-| `snapshot` | 燃尽快照（一次性/cron，`make snapshot`） | 无 |
+| `reconcile` | 事件折叠对账（一次性/cron，`make reconcile` / `reconcile-all`） | 无 |
+| `snapshot` | 燃尽快照（一次性/cron，`make snapshot` / `snapshot-all`） | 无 |
+| `tenant-admin` | 运营只读/停用恢复 CLI | 无 |
 
 ```bash
 curl -s localhost:8291/healthz   # postgres / nats / temporal，任一失败 503
@@ -133,9 +146,9 @@ make web-check         # 前端 tsc --noEmit
 ```text
 backend/
   cmd/            server / relay / worker / consumer / importer / reconcile / snapshot /
-                  gitea-reconcile / version-gate / perfbaseline
+                  gitea-reconcile / report-snapshot / version-gate / perfbaseline / tenant-admin
   internal/
-    platform/     config / database / auth / outbox / jetstream / idempotency / observability
+    platform/     config / database / auth / tenant / outbox / jetstream / idempotency / observability
     product/      domain / application / adapter/postgres
     workitem/     domain（状态机/排序）/ application / adapter/postgres
     sprint/       domain（生命周期/范围统计）/ application / adapter/postgres
@@ -151,11 +164,26 @@ backend/
   configs/        local.example.yaml
 proto/            buf 工作区（dev/v1/*.proto，生成到 backend/gen/go）
 web/              Next.js 控制台（读为主 + 发布提交）
+deploy/keycloak/  本地 devmaster realm 与 orchard devmaster-web client 声明
+deploy/cloud-pivot/ 共享租户登记清单 / adapter release 模板
 assets/           数据包规范与走查数据
-docs/             01 评估 / 02 边界 / 03 架构 / 04 模型 / 06 契约 / 07 工作流
+docs/             01 评估 / 02 边界 / 03 架构 / 04 模型 / 06 契约 / 07 工作流 / 11–13 SaaS
 ```
 
-Cloud Pivot 共享租户登记清单：`deploy/cloud-pivot/devmaster-shared-tenant.json`。
+Cloud Pivot 共享租户登记清单：`deploy/cloud-pivot/devmaster-shared-tenant.json`；
+adapter release 模板：`deploy/cloud-pivot/devmaster-shared-adapter-release.example.json`。
+
+## SaaS 共享租户
+
+- 租户键：RLS 用 `organization_id`；跨系统用 `organizations.code`；人身份仍是 `(issuer, sub)`。
+- 身份：orchard Organizations（D1）；Cloud Pivot 建 Keycloak Organization（D2）；本地成员关系做交叉校验。
+- 隔离：19 张业务表 `ENABLE` + `FORCE ROW LEVEL SECURITY`；owner/runtime/control/relay 四角色四 DSN，
+  `relay` 是唯一 `BYPASSRLS` 角色且只授 outbox。
+- 生命周期：`/platform/v1/tenants` 开户/停用/恢复/导出/席位；SUSPENDED 写只读；导出一次性下载。
+- 集成：Gitea repo、PPM company_ref、approver tenant_id、artifact owner org、notify tenant_ref 逐租户解析。
+- 联合联验：Cloud Pivot 真实 `sharedtenant.Client` 与 `EnsureSharedTenantComponent` 开户路径已跑通；
+  完整商业/身份控制面工作流（tenant/billing/subscription/enrollment/worker）仍待联验。
+- 生产启用：TLS、关闭 orchard direct grant、监控告警、备份恢复演练见 docs/12。
 
 ## 文档
 

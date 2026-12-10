@@ -23,9 +23,10 @@ devmaster 是**研发执行的事实源**：工作项、冲刺、版本、工时
 backend/          Go 1.27 · gRPC(buf) + net/http · ent · PostgreSQL 18(RLS) · Temporal · NATS JetStream
 web/              Next.js 15 · React 19 · 无 UI 库（手写 CSS）
 proto/dev/v1/     契约唯一来源；backend/gen/go 是生成物，不要手改
-docs/01–10        设计与裁决。01 评估、04 模型、06 契约、08 里程碑、10 控制台
-scripts/          运维脚本（dev-stack / keycloak-dev / bootstrap-db …）
-deploy/keycloak/  本地 IdP 的 realm 定义
+docs/01–13        设计与裁决。01 评估、04 模型、06 契约、08 里程碑、10 控制台、11–13 SaaS
+scripts/          运维脚本（dev-stack / keycloak-dev / bootstrap-db / saas_* …）
+deploy/keycloak/  本地 devmaster realm 与 orchard devmaster-web client 声明
+deploy/cloud-pivot/ 共享租户登记清单 / adapter release 模板
 ```
 
 **四层结构**（后端）：`domain`（纯逻辑，不 import 传输层）→ `application`（用例）→ `adapter/postgres`（持久化）→ `transport/{grpc,http}`。
@@ -39,6 +40,8 @@ make check                  # buf lint + go vet + go test（提交前必跑）
 make test-integration       # 真连 PG
 make web-check              # tsc --noEmit
 make web-env                # 首次生成 web/.env.local（session secret 随机）
+make saas-acceptance        # 双租户平台 + RLS 验收（需平台/DB 环境变量）
+make saas-preflight         # 上线前检查（迁移/RLS/角色/issuer/platform health）
 ```
 
 登录控制台用 `./scripts/keycloak-dev.sh info` 查看测试账号。
@@ -54,7 +57,8 @@ make web-env                # 首次生成 web/.env.local（session secret 随�
 
 ### 4.2 写操作的身份一律取自会话
 
-控制台的写端点（`/api/*` 的 POST/PATCH/DELETE）走 BFF HMAC 签名，`actor` 与角色**放在 body 里**
+控制台的 `/api/*`（读和写）都走 BFF HMAC v2 签名，覆盖
+`ts + method + path + query + sha256(body) + organization`；`actor` 与角色**放在 body 里**
 （签名覆盖 body，改不动；header 不参与签名，放身份等于留一个可篡改的口子）。
 
 客户端传什么都覆盖不了 `submitted_by` / `author_id`。
@@ -137,8 +141,9 @@ github.com/xiaofeiwu/subject-registry  => ../../../portals/subject-registry
 
 ## 本仓的租户键
 
-**当前是单部署的组织级隔离,正在升级为 SaaS 共享租户;方案与分期见
-[docs/11](docs/11-SaaS共享租户与RLS改造方案.md)。**
+**SaaS 共享租户 P0–P4 已完成（2026-12-10）；方案见
+[docs/11](docs/11-SaaS共享租户与RLS改造方案.md)，上线见
+[docs/12](docs/12-SaaS上线与回滚手册.md)，证据见 [docs/13](docs/13-SaaS实施证据.md)。**
 
 - 认证用 OIDC JWT(`Auth.Issuer`)。本地是 devmaster realm;SaaS 目标是
   orchard Organizations(D1)。
@@ -148,11 +153,19 @@ github.com/xiaofeiwu/subject-registry  => ../../../portals/subject-registry
   策略读 `app.organization_id`;运行时角色 `devmaster_app` 非 owner、非 superuser、
   `NOBYPASSRLS`,启动时会校验角色与策略。
 - **SaaS 控制面已建根与成员**:有 `organizations` / `organization_members` /
-  `organization_external_refs` / `organization_repos`;平台开户/停用/恢复/导出/席位 API 已建（`/platform/v1/tenants`、`/export`、`/usage`）；Gitea webhook 已按 `organization_repos` 逐租户解析；PPM company_ref、approver tenant_id、artifact owner org 已逐组织解析；notify intent 已加 `tenant_ref`；批处理 `report-snapshot` / `snapshot` / `reconcile` 已支持 `-all-active`（控制面枚举 + 逐租户 runtime），`gitea-reconcile` 也支持 `-all-active`；Cloud Pivot 联合验收仍待做；本仓双租户验收入口 `make saas-acceptance`，上线预检 `make saas-preflight`；运营 CLI `cmd/tenant-admin`（状态变更走 platform API）；`DEVMASTER_ENV=production` 强制 orchard issuer、platform addr/token、BFF secret ≥32。
-  不要把当前状态当成已完成的多租户。
+  `organization_external_refs` / `organization_repos`;平台开户/停用/恢复/导出/席位 API 已建（`/platform/v1/tenants`、`/export`、`/usage`）；Gitea webhook 已按 `organization_repos` 逐租户解析；PPM company_ref、approver tenant_id、artifact owner org 已逐组织解析；notify intent 已加 `tenant_ref`；批处理 `report-snapshot` / `snapshot` / `reconcile` / `gitea-reconcile` 都支持 `-all-active`（控制面枚举 + 逐租户 runtime）。
+  Cloud Pivot 侧已登记 devmaster product / adapter release / shared runtime target，并用真实
+  `sharedtenant.Client` 与平台 `EnsureSharedTenantComponent` 路径验证开户落库；完整商业/身份控制面
+  工作流（tenant/billing/subscription/enrollment/worker）仍待联验。
+  本仓双租户验收入口 `make saas-acceptance`，上线预检 `make saas-preflight`；运营 CLI
+  `cmd/tenant-admin`（状态变更走 platform API）；`DEVMASTER_ENV=production` 强制 orchard issuer、
+  platform addr/token、BFF secret ≥32。
+  不要把产品契约联验当成生产已启用；生产 TLS/监控/备份仍按 docs/12 推进。
 - 数据库按用途拆 DSN:`runtime`(业务)、`control`(租户根/成员)、`relay`(outbox,唯一 BYPASSRLS)。
   进程启动会拒绝 superuser/BYPASSRLS/owner 的运行角色；gRPC 写方法按 `MethodRules.Write`
   在组织非 ACTIVE 时拒绝，HTTP 写端点由 `tenantGuard` 做同样检查。
+- 平台 API：`/platform/v1/tenants`、`/deactivate`、`/suspend`（别名）、`/resume`、`/export`、
+  `/exports/{ref}`、`/usage`、`/health`；静态 Bearer，生产必须 TLS。
 - 租户键:RLS 用 `organization_id`(uuid);跨系统用 `organizations.code`;
   人身份仍跨租户全局。
 - `recipientForApprover` 依次用 `approver` 与 `keycloak` 两个 source 查同一字符串——
@@ -179,6 +192,11 @@ github.com/xiaofeiwu/subject-registry  => ../../../portals/subject-registry
 ## 验证
 
 ```bash
+make check
+make web-check
+python3 scripts/check_saas_tenancy_inventory.py --database-url devmaster_dev --fail-on-known
+make saas-preflight
+make saas-acceptance
 # 跨仓租户隔离审计(直接查运行中的库)
 bash ~/apps/plaas/scripts/tenancy-audit.sh --only <本仓>
 ```
