@@ -146,7 +146,8 @@ make web-check         # 前端 tsc --noEmit
 ```text
 backend/
   cmd/            server / relay / worker / consumer / importer / reconcile / snapshot /
-                  gitea-reconcile / report-snapshot / version-gate / perfbaseline / tenant-admin
+                  gitea-reconcile / report-snapshot / version-gate / perfbaseline / tenant-admin /
+                  agent-runner
   internal/
     platform/     config / database / auth / tenant / outbox / jetstream / idempotency / observability
     product/      domain / application / adapter/postgres
@@ -202,6 +203,7 @@ adapter release 模板：`deploy/cloud-pivot/devmaster-shared-adapter-release.ex
 | [12 SaaS 上线与回滚手册](docs/12-SaaS上线与回滚手册.md) | 生产启用顺序、环境变量、Keycloak、监控、备份与回滚红线 |
 | [13 SaaS 实施证据](docs/13-SaaS实施证据.md) | 提交序列、可复跑证据、剩余外部动作 |
 | [14 AI Agent 研发成员 POC-1](docs/14-AI-Agent研发成员POC-1.md) | agent 服务身份、AGENT_DEV 角色、claim、API 与验收清单 |
+| [15 AI Agent Runner POC-2](docs/15-AI-Agent-Runner-POC-2.md) | 参考 runner：领任务、心跳、执行、评论/工时、待评审 |
 
 原始需求：[docs/drafts/draft.md](docs/drafts/draft.md) ·
 参考：[docs/drafts/jira-like-system-draft.md](docs/drafts/jira-like-system-draft.md)
