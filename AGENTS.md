@@ -24,7 +24,7 @@ backend/          Go 1.27 · gRPC(buf) + net/http · ent · PostgreSQL 18(RLS) �
 web/              Next.js 15 · React 19 · 无 UI 库（手写 CSS）
 proto/dev/v1/     契约唯一来源；backend/gen/go 是生成物，不要手改
 docs/01–14        设计与裁决。01 评估、04 模型、06 契约、08 里程碑、10 控制台、11–14 SaaS/Agent
-scripts/          运维脚本（dev-stack / keycloak-dev / bootstrap-db / saas_* …）
+scripts/          运维脚本（dev-stack / keycloak-dev / bootstrap-db / saas_* / agent_* …）
 deploy/keycloak/  本地 devmaster realm 与 orchard devmaster-web / devmaster-agent client 声明
 deploy/cloud-pivot/ 共享租户登记清单 / adapter release 模板
 ```

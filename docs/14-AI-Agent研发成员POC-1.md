@@ -16,6 +16,7 @@
 - 测试：`TestAgentClaim`（claim/renew/expiry/transition 边界）；`make check`、`make web-check`、`tenancy-inventory` 通过。
 - 真实 agent 身份：orchard `devmaster-agent`（client_credentials + service account 加入 `saleshub-dev` Organization）已换到带 `organization` claim 的 token；`TestOrchardAgentTokenResolvesAgent` 验证 `Principal.Type=AGENT` 与 `AGENT_DEV`。
 - 客户端声明：`deploy/keycloak/orchard-devmaster-agent-client.json`。
+- 新租户/轮换：`scripts/agent_service_account.py`（admin 凭据从环境注入；创建 client、service account、加入 Organization、打印一次 secret）。
 
 ### 0.1 真实 gRPC 联验结果（2026-12-10）
 
@@ -69,6 +70,27 @@ agent 作为执行者不需要新造一套任务系统。POC-1 只补三件事�
 - `principal_type='AGENT'` 时 `roles` 只能是 `AGENT_DEV`。
 - `principal_type='HUMAN'` 时不能持有 `AGENT_DEV`。
 - agent 不能通过 API 把自己升级成人类角色。
+
+## 2.1 新租户 service account
+
+```bash
+export KEYCLOAK_ADMIN_USER=...
+export KEYCLOAK_ADMIN_PASSWORD=...
+python3 scripts/agent_service_account.py \
+  --client-id devmaster-agent-<tenant> \
+  --org-alias <keycloak-org-alias>
+```
+
+已存在 client 轮换 secret：
+
+```bash
+python3 scripts/agent_service_account.py \
+  --client-id devmaster-agent-<tenant> --org-alias <alias> --rotate
+```
+
+脚本会创建 client_credentials client、补 `organization` optional scope 与
+`devmaster-api` audience mapper、把 service account 加入 Organization，并打印一次 secret。
+secret 只应写入密钥管理，不要提交或写进命令历史。
 
 ## 3. 迁移 `0014_agent_actors.sql`
 
