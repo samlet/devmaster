@@ -147,7 +147,8 @@ make web-check         # 前端 tsc --noEmit
 backend/
   cmd/            server / relay / worker / consumer / importer / reconcile / snapshot /
                   gitea-reconcile / report-snapshot / version-gate / perfbaseline / tenant-admin /
-                  agent-runner
+                  agent-runner / devmaster（CLI）
+  client/         Go SDK（devmaster.Client）
   internal/
     platform/     config / database / auth / tenant / outbox / jetstream / idempotency / observability
     product/      domain / application / adapter/postgres

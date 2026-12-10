@@ -97,6 +97,19 @@ tenancy-inventory:
 saas-acceptance:
 	python3 scripts/saas_two_tenant_acceptance.py
 
+sdk-test:
+	cd backend && go test ./client
+
+cli-test:
+	cd backend && go test ./cmd/devmaster
+
+cli-build:
+	cd backend && go build -o ../bin/devmaster ./cmd/devmaster
+
+cli-e2e:
+	@test -n "$$DEVMASTER_TOKEN" || { echo "需要 DEVMASTER_TOKEN"; exit 2; }
+	cd backend && go run ./cmd/devmaster --org "$${DEVMASTER_ORG:-}" work list --mine
+
 agent-runner:
 	cd backend && go run ./cmd/agent-runner -allow-shell -command "$(AGENT_COMMAND)"
 

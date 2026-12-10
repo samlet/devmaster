@@ -1,0 +1,30 @@
+{
+  "comment": "devmaster CLI 的人类登录：public client + device authorization grant。无 secret；organization 为可选 scope，audience mapper 注入 devmaster-api。",
+  "clientId": "devmaster-cli",
+  "publicClient": true,
+  "bearerOnly": false,
+  "standardFlowEnabled": false,
+  "implicitFlowEnabled": false,
+  "directAccessGrantsEnabled": false,
+  "serviceAccountsEnabled": false,
+  "consentRequired": false,
+  "attributes": {
+    "oauth2.device.authorization.grant.enabled": "true"
+  },
+  "optionalClientScopes": [
+    "organization"
+  ],
+  "protocolMappers": [
+    {
+      "name": "devmaster-api-audience",
+      "protocol": "openid-connect",
+      "protocolMapper": "oidc-audience-mapper",
+      "config": {
+        "included.custom.audience": "devmaster-api",
+        "access.token.claim": "true",
+        "id.token.claim": "false",
+        "userinfo.token.claim": "false"
+      }
+    }
+  ]
+}

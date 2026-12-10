@@ -1,9 +1,19 @@
 # 16 SDK 与 CLI 方案
 
 - 日期：2026-12-10
-- 状态：方案稿
+- 状态：P0 已实现（2026-12-10）
 - 目标：让人类和 agent 不必手写 gRPC/grpcurl，就能安全地读写工作项、领取任务、提交进度。
 - 前置：[14 POC-1](14-AI-Agent研发成员POC-1.md)、[15 POC-2 Runner](15-AI-Agent-Runner-POC-2.md)
+
+## 0. P0 已落地
+
+- `backend/client`：连接、StaticToken/ClientCredentials、组织 metadata、工作项/claim/run/评论/工时、错误映射。
+- `backend/cmd/devmaster`：auth login/status/logout、work list/get/create/assign/transition/comment/log、agent claim/renew/release/runs/run。
+- `deploy/keycloak/orchard-devmaster-cli-client.json`：public client + device grant；已同步到 local-idp 并 apply。
+- CLI 的 agent `run` 使用 SDK 完成 claim → run → 评论/工时 → IN_REVIEW → release。
+- 本地用真实 token 实测：work list/create/assign/transition/comment/log、agent claim/run/runs 均通过。
+- device authorization 请求已实测；完整浏览器授权需人工打开 verification URI。
+- `make sdk-test`、`make cli-test`、`make cli-build`、`make cli-e2e` 已接入。
 
 ## 1. 结论
 
@@ -371,7 +381,8 @@ DEVMASTER_CLIENT_ID / DEVMASTER_CLIENT_SECRET / DEVMASTER_TOKEN_URL
 ```bash
 make sdk-test
 make cli-test
-make cli-e2e        # 需要本地 server + Keycloak
+make cli-build
+make cli-e2e        # 需要本地 server + DEVMASTER_TOKEN
 ```
 
 ## 9. 分阶段
@@ -382,7 +393,8 @@ make cli-e2e        # 需要本地 server + Keycloak
 - `backend/cmd/devmaster`：auth login/status/logout、work list/get/create/assign/comment/log/transition、agent claim/renew/release/run/runs；
 - `devmaster-cli` Keycloak client 声明；
 - 单测 + 本地 e2e；
-- `agent-runner` 改用 SDK（验证 SDK 不是摆设）。
+- `backend/cmd/devmaster agent run` 用 SDK 完成与 agent-runner 相同的闭环；
+  `cmd/agent-runner` 暂时保留直连 gRPC 的参考实现，P1 再迁移到 SDK。
 
 ### P1
 
