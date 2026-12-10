@@ -62,6 +62,14 @@ func TestAgentClaimAndTransitionBoundary(t *testing.T) {
 		t.Fatalf("claim event actor = %s/%s", actorType, actorIssuer)
 	}
 
+	renewed, err := f.service.RenewClaim(context.Background(), agent, assigned.ID, claim.LeaseToken, 120)
+	if err != nil {
+		t.Fatalf("renew: %v", err)
+	}
+	if renewed.LeaseToken != claim.LeaseToken || !renewed.ExpiresAt.After(claim.ExpiresAt) {
+		t.Fatalf("renewed claim=%+v original=%+v", renewed, claim)
+	}
+
 	// 同一 agent 重复 claim 返回同一租约；另一个 agent 必须冲突。
 	_, again, err := f.service.Claim(context.Background(), agent, assigned.ID, 120)
 	if err != nil || again.LeaseToken != claim.LeaseToken {
@@ -114,5 +122,48 @@ func TestAgentClaimAndTransitionBoundary(t *testing.T) {
 	}
 	if _, _, err := f.service.Claim(context.Background(), agent, current.ID, 120); err != nil {
 		t.Fatalf("claim after release: %v", err)
+	}
+}
+
+func TestAgentClaimExpiryTakeover(t *testing.T) {
+	f := newFixture(t)
+	item := f.createTask(t, "agent 租约过期")
+	issuer := "http://localhost:8184/realms/orchard"
+	agent := workitemapplication.Actor{
+		Subject: "agent-expiry", Type: "AGENT", Issuer: issuer,
+		OrganizationID: f.organizationID, Roles: []string{"AGENT_DEV"},
+	}
+	assigned, err := f.service.Assign(context.Background(), f.actor, workitemapplication.AssignCommand{
+		WorkItemID: item.ID, AssigneeID: stringPointer(agent.Subject),
+		AssigneeIssuer: stringPointer(issuer), ExpectedVersion: item.Version,
+	})
+	if err != nil {
+		t.Fatalf("assign: %v", err)
+	}
+	assigned, err = f.service.Transition(context.Background(), f.actor, workitemapplication.TransitionCommand{
+		WorkItemID: assigned.ID, To: workitemdomain.StatusTodo, ExpectedVersion: assigned.Version,
+	})
+	if err != nil {
+		t.Fatalf("todo: %v", err)
+	}
+	_, first, err := f.service.Claim(context.Background(), agent, assigned.ID, 120)
+	if err != nil {
+		t.Fatalf("claim: %v", err)
+	}
+	db := dbtest.DB(t)
+	if err := db.InOrgTx(context.Background(), f.organizationID, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(context.Background(),
+			`UPDATE work_item_claims SET created_at = now() - interval '2 minutes', expires_at = now() - interval '1 second'
+			  WHERE organization_id = $1 AND work_item_id = $2`, f.organizationID, assigned.ID)
+		return err
+	}); err != nil {
+		t.Fatalf("expire claim: %v", err)
+	}
+	_, second, err := f.service.Claim(context.Background(), agent, assigned.ID, 120)
+	if err != nil {
+		t.Fatalf("take over expired claim: %v", err)
+	}
+	if second.LeaseToken == first.LeaseToken {
+		t.Fatal("expired claim must issue a new lease token")
 	}
 }

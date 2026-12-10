@@ -52,7 +52,7 @@ def main() -> int:
     run(
         "claim/transition 边界",
         ["go", "test", "./internal/workitem/adapter/postgres",
-         "-run", "TestAgentClaimAndTransitionBoundary", "-count=1"],
+         "-run", "TestAgentClaim", "-count=1"],
         ROOT / "backend",
     )
     run(

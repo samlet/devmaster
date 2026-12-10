@@ -12,7 +12,7 @@
 - 领取：`ClaimWorkItem` / `RenewClaim` / `ReleaseClaim`，`work_item_claims` 租约表（RLS）。
 - 流转：agent 只能到 `IN_PROGRESS` / `IN_REVIEW`。
 - 审计：事件 / 评论 / 工时落 `actor_type` / `author_type` 与 issuer；claim/release 写事件。
-- 测试：`TestAgentClaimAndTransitionBoundary`；`make check`、`make web-check`、`tenancy-inventory` 通过。
+- 测试：`TestAgentClaim`（claim/renew/expiry/transition 边界）；`make check`、`make web-check`、`tenancy-inventory` 通过。
 - 真实 agent 身份：orchard `devmaster-agent`（client_credentials + service account 加入 `saleshub-dev` Organization）已换到带 `organization` claim 的 token；`TestOrchardAgentTokenResolvesAgent` 验证 `Principal.Type=AGENT` 与 `AGENT_DEV`。
 - 客户端声明：`deploy/keycloak/orchard-devmaster-agent-client.json`。
 
