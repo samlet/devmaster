@@ -35,7 +35,12 @@ func workLogActorFrom(ctx context.Context) (worklogapp.Actor, error) {
 	if !ok {
 		return worklogapp.Actor{}, status.Error(codes.Unauthenticated, "no authenticated principal in context")
 	}
-	return worklogapp.Actor{Subject: principal.Subject, OrganizationID: principal.OrganizationID}, nil
+	return worklogapp.Actor{
+		Subject:        principal.Subject,
+		Type:           principal.Type,
+		Issuer:         principal.Issuer,
+		OrganizationID: principal.OrganizationID,
+	}, nil
 }
 
 var workLogSourceProto = map[worklogdomain.Source]devv1.WorkLogSource{

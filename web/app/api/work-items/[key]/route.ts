@@ -26,6 +26,7 @@ export async function POST(request: Request, context: { params: Promise<{ key: s
   const description = String(form.get("description_md") ?? "");
   const priority = String(form.get("priority") ?? "").trim();
   const assignee = String(form.get("assignee_id") ?? "");
+  const assigneeIssuer = String(form.get("assignee_issuer") ?? "").trim();
 
   const session = await readSession();
   if (!session) {
@@ -44,6 +45,7 @@ export async function POST(request: Request, context: { params: Promise<{ key: s
     description_md: description,
     priority: priority ? Number(priority) : undefined,
     assignee_id: assignee.trim(),
+    assignee_issuer: assigneeIssuer || undefined,
     actor: session!.sub,
   });
 

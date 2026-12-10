@@ -16,10 +16,14 @@ func TestAgentMethodRules(t *testing.T) {
 			t.Fatalf("%s must not allow AGENT_DEV", method)
 		}
 	}
-	if !contains(MethodRules["/dev.v1.WorkItemService/TransitionWorkItem"].Roles, "AGENT_DEV") ||
-		!contains(MethodRules["/dev.v1.WorkItemService/AddComment"].Roles, "AGENT_DEV") ||
-		!contains(MethodRules["/dev.v1.WorkLogService/LogWork"].Roles, "AGENT_DEV") {
-		t.Fatal("agent core write rules missing AGENT_DEV")
+	for _, method := range []string{
+		"/dev.v1.WorkItemService/TransitionWorkItem",
+		"/dev.v1.WorkItemService/AddComment",
+		"/dev.v1.WorkLogService/LogWork",
+	} {
+		if !contains(MethodRules[method].AnyRoles, "AGENT_DEV") {
+			t.Fatalf("%s missing AGENT_DEV in AnyRoles", method)
+		}
 	}
 }
 

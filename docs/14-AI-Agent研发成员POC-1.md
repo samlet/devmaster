@@ -16,6 +16,28 @@
 - 真实 agent 身份：orchard `devmaster-agent`（client_credentials + service account 加入 `saleshub-dev` Organization）已换到带 `organization` claim 的 token；`TestOrchardAgentTokenResolvesAgent` 验证 `Principal.Type=AGENT` 与 `AGENT_DEV`。
 - 客户端声明：`deploy/keycloak/orchard-devmaster-agent-client.json`。
 
+### 0.1 真实 gRPC 联验结果（2026-12-10）
+
+用真实 orchard token 起 auth-enabled server，实际跑通：
+
+```text
+human token  CreateProduct / CreateWorkItem / AssignWorkItem(assignee_issuer)
+human token  Transition -> TODO
+agent token  ClaimWorkItem (lease_token 返回)
+agent token  Transition -> IN_PROGRESS -> IN_REVIEW
+agent token  Transition -> DONE 被拒（agent 只能到 IN_REVIEW）
+agent token  AddComment
+agent token  LogWork
+```
+
+审计核对：
+
+- 事件 `claimed` / `transitioned` / `comment.added` 的 `actor_type=AGENT`、issuer 正确；
+- `comments.author_type=AGENT`；
+- `work_logs.author_type=AGENT`。
+
+BFF/Web 的编辑表单已增加 `assignee_issuer`，HTTP PATCH 会校验本租户成员与 `AGENT_DEV`。
+
 ## 1. 结论与范围
 
 devmaster 已有工作项、状态机、评论、工时、事件日志、租户 RLS 和 OIDC 认证，

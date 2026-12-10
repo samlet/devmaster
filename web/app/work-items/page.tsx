@@ -14,6 +14,7 @@ type WorkItem = {
   title: string;
   priority: string;
   assignee_id: string;
+  assignee_issuer: string;
   reporter_id: string;
   version: number;
   updated_at: string;
@@ -239,6 +240,7 @@ export default async function WorkItemsPage({
                             <option value="3">P3</option>
                           </select>
                           <input name="assignee_id" defaultValue={item.assignee_id} placeholder="经办人" size={12} />
+                          <input name="assignee_issuer" defaultValue={item.assignee_issuer} placeholder="issuer（agent 必填）" size={18} />
                           <input name="description_md" defaultValue="" placeholder="描述（留空表示清空）" size={20} />
                           <button type="submit">保存</button>
                         </form>

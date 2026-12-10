@@ -64,7 +64,10 @@ func PrincipalFrom(ctx context.Context) (Principal, bool) {
 // Rule 是一个方法的最小权限要求。
 type Rule struct {
 	RequireOrganization bool
-	Roles               []string
+	// Roles 是 AND：列出的角色都必须有。
+	Roles []string
+	// AnyRoles 是 OR：至少有一个即可；与 Roles 同时出现时两者都要满足。
+	AnyRoles []string
 	// Write=true 的租户写方法在组织非 ACTIVE 时拒绝（SUSPENDED/ARCHIVED 只读）。
 	Write bool
 }
@@ -88,12 +91,12 @@ var MethodRules = map[string]Rule{
 	"/dev.v1.WorkItemService/ListWorkItemEvents": {RequireOrganization: true},
 	"/dev.v1.WorkItemService/CreateWorkItem":     {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
 	"/dev.v1.WorkItemService/UpdateWorkItem":     {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
-	"/dev.v1.WorkItemService/TransitionWorkItem": {RequireOrganization: true, Roles: []string{"DEV_MEMBER", "AGENT_DEV"}, Write: true},
+	"/dev.v1.WorkItemService/TransitionWorkItem": {RequireOrganization: true, AnyRoles: []string{"DEV_MEMBER", "AGENT_DEV"}, Write: true},
 	"/dev.v1.WorkItemService/AssignWorkItem":     {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
 	"/dev.v1.WorkItemService/ClaimWorkItem":      {RequireOrganization: true, Roles: []string{"AGENT_DEV"}, Write: true},
 	"/dev.v1.WorkItemService/RenewClaim":         {RequireOrganization: true, Roles: []string{"AGENT_DEV"}, Write: true},
 	"/dev.v1.WorkItemService/ReleaseClaim":       {RequireOrganization: true, Roles: []string{"AGENT_DEV"}, Write: true},
-	"/dev.v1.WorkItemService/AddComment":         {RequireOrganization: true, Roles: []string{"DEV_MEMBER", "AGENT_DEV"}, Write: true},
+	"/dev.v1.WorkItemService/AddComment":         {RequireOrganization: true, AnyRoles: []string{"DEV_MEMBER", "AGENT_DEV"}, Write: true},
 	"/dev.v1.WorkItemService/AddLink":            {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
 	"/dev.v1.WorkItemService/RemoveLink":         {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
 
@@ -125,7 +128,7 @@ var MethodRules = map[string]Rule{
 	"/dev.v1.WorkLogService/GetWorkLog":     {RequireOrganization: true},
 	"/dev.v1.WorkLogService/ListWorkLogs":   {RequireOrganization: true},
 	"/dev.v1.WorkLogService/SumWorkLogs":    {RequireOrganization: true},
-	"/dev.v1.WorkLogService/LogWork":        {RequireOrganization: true, Roles: []string{"DEV_MEMBER", "AGENT_DEV"}, Write: true},
+	"/dev.v1.WorkLogService/LogWork":        {RequireOrganization: true, AnyRoles: []string{"DEV_MEMBER", "AGENT_DEV"}, Write: true},
 	"/dev.v1.WorkLogService/ReverseWorkLog": {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
 
 	// 集成只读面：it-solution 的 devmaster-service 客户端带 org_ids 调用。
@@ -216,6 +219,18 @@ func (a *Authenticator) UnaryInterceptor() grpc.UnaryServerInterceptor {
 		for _, role := range rule.Roles {
 			if !principal.HasRole(role) {
 				return nil, status.Errorf(codes.PermissionDenied, "role %s is required", role)
+			}
+		}
+		if len(rule.AnyRoles) > 0 {
+			matched := false
+			for _, role := range rule.AnyRoles {
+				if principal.HasRole(role) {
+					matched = true
+					break
+				}
+			}
+			if !matched {
+				return nil, status.Errorf(codes.PermissionDenied, "one of roles %v is required", rule.AnyRoles)
 			}
 		}
 		return handler(WithPrincipal(ctx, principal), req)

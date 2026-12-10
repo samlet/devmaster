@@ -689,18 +689,19 @@ func cors(next http.Handler) http.Handler {
 }
 
 type workItemView struct {
-	ID         string `json:"id"`
-	Key        string `json:"key"`
-	ProductID  string `json:"product_id"`
-	Type       string `json:"type"`
-	Status     string `json:"status"`
-	Resolution string `json:"resolution"`
-	Title      string `json:"title"`
-	Priority   string `json:"priority"`
-	AssigneeID string `json:"assignee_id"`
-	ReporterID string `json:"reporter_id"`
-	Version    int32  `json:"version"`
-	UpdatedAt  string `json:"updated_at"`
+	ID             string `json:"id"`
+	Key            string `json:"key"`
+	ProductID      string `json:"product_id"`
+	Type           string `json:"type"`
+	Status         string `json:"status"`
+	Resolution     string `json:"resolution"`
+	Title          string `json:"title"`
+	Priority       string `json:"priority"`
+	AssigneeID     string `json:"assignee_id"`
+	AssigneeIssuer string `json:"assignee_issuer"`
+	ReporterID     string `json:"reporter_id"`
+	Version        int32  `json:"version"`
+	UpdatedAt      string `json:"updated_at"`
 	// NextStatuses 是当前状态下允许流转到的目标，前端据此渲染按钮。
 	// 由领域状态机给出，不在前端硬编码——否则状态机一改前端就骗人。
 	NextStatuses []string `json:"next_statuses"`
@@ -2136,8 +2137,9 @@ func (s *Server) handleUpdateWorkItem(w http.ResponseWriter, r *http.Request) {
 		Description     *string `json:"description_md"`
 		Priority        *int    `json:"priority"`
 		// AssigneeID 显式给出才处理：空串表示取消指派，缺省表示不动。
-		AssigneeID *string `json:"assignee_id"`
-		Actor      string  `json:"actor"`
+		AssigneeID     *string `json:"assignee_id"`
+		AssigneeIssuer *string `json:"assignee_issuer"`
+		Actor          string  `json:"actor"`
 	}
 	if err := json.Unmarshal(body, &payload); err != nil {
 		http.Error(w, "invalid json body", http.StatusBadRequest)
@@ -2189,9 +2191,32 @@ func (s *Server) handleUpdateWorkItem(w http.ResponseWriter, r *http.Request) {
 		if trimmed := strings.TrimSpace(*payload.AssigneeID); trimmed != "" {
 			assignee = &trimmed
 		}
+		var assigneeIssuer *string
+		if payload.AssigneeIssuer != nil {
+			issuer := strings.TrimSpace(*payload.AssigneeIssuer)
+			if issuer == "" || assignee == nil {
+				http.Error(w, "assignee_issuer requires assignee_id", http.StatusBadRequest)
+				return
+			}
+			member, resolveErr := s.tenants.ResolveMember(r.Context(), actorRef.OrganizationID, issuer, *assignee)
+			if resolveErr != nil {
+				http.Error(w, "assignee is not a member of this organization", http.StatusBadRequest)
+				return
+			}
+			if !member.Active() {
+				http.Error(w, "assignee membership is not active", http.StatusPreconditionFailed)
+				return
+			}
+			if member.PrincipalType == "AGENT" && !hasAnyRole(member.Roles, "AGENT_DEV") {
+				http.Error(w, "agent assignee must have AGENT_DEV", http.StatusPreconditionFailed)
+				return
+			}
+			assigneeIssuer = &issuer
+		}
 		item, err = s.workItemsW.Assign(r.Context(), actorRef, workitemapplication.AssignCommand{
 			WorkItemID:      workItemID,
 			AssigneeID:      assignee,
+			AssigneeIssuer:  assigneeIssuer,
 			ExpectedVersion: int(item.Version),
 		})
 		if err != nil {
@@ -2450,6 +2475,15 @@ func (s *Server) handleRemoveLink(w http.ResponseWriter, r *http.Request) {
 
 // workItemByKey 把路径里的 key 解析成工作项与 actor。
 // 单条路径统一用 key：URL 可读，内部再换成 UUID 去调领域服务。
+func hasAnyRole(roles []string, role string) bool {
+	for _, item := range roles {
+		if item == role {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Server) workItemByKey(r *http.Request, actor string) (workitemdomain.WorkItem, workitemapplication.Actor, error) {
 	organizationID, err := s.organizationFrom(r)
 	if err != nil {
@@ -2466,19 +2500,20 @@ func (s *Server) workItemByKey(r *http.Request, actor string) (workitemdomain.Wo
 // workItemToView 把领域对象转成控制台视图（列表与详情共用）。
 func workItemToView(item workitemdomain.WorkItem) workItemView {
 	return workItemView{
-		ID:           item.ID.String(),
-		Key:          item.Key,
-		ProductID:    item.ProductID.String(),
-		Type:         string(item.Type),
-		Status:       string(item.Status),
-		Resolution:   resolutionOrEmpty(item.Resolution),
-		Title:        item.Title,
-		Priority:     priorityLabel(item.Priority),
-		AssigneeID:   stringOrEmpty(item.AssigneeID),
-		ReporterID:   item.ReporterID,
-		Version:      int32(item.Version),
-		UpdatedAt:    item.UpdatedAt.Format(time.RFC3339),
-		NextStatuses: statusNames(workitemdomain.AllowedTransitions(item.Type, item.Status)),
+		ID:             item.ID.String(),
+		Key:            item.Key,
+		ProductID:      item.ProductID.String(),
+		Type:           string(item.Type),
+		Status:         string(item.Status),
+		Resolution:     resolutionOrEmpty(item.Resolution),
+		Title:          item.Title,
+		Priority:       priorityLabel(item.Priority),
+		AssigneeID:     stringOrEmpty(item.AssigneeID),
+		AssigneeIssuer: stringOrEmpty(item.AssigneeIssuer),
+		ReporterID:     item.ReporterID,
+		Version:        int32(item.Version),
+		UpdatedAt:      item.UpdatedAt.Format(time.RFC3339),
+		NextStatuses:   statusNames(workitemdomain.AllowedTransitions(item.Type, item.Status)),
 	}
 }
 
