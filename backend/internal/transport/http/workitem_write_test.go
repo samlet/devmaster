@@ -78,6 +78,10 @@ func (f *fakeWorkItems) ListEvents(context.Context, workitemapp.Actor, uuid.UUID
 	return nil, nil
 }
 
+func (f *fakeWorkItems) ListAgentRuns(context.Context, workitemapp.Actor, uuid.UUID) ([]workitemdomain.AgentRun, error) {
+	return nil, nil
+}
+
 func (f *fakeWorkItems) AddComment(_ context.Context, actor workitemapp.Actor, workItemID uuid.UUID, body string) (workitemdomain.Comment, error) {
 	f.calls2 = append(f.calls2, "comment")
 	if f.err != nil {

@@ -233,6 +233,50 @@ message ReleaseClaimRequest {
 
 message ReleaseClaimResponse {}
 
+message AgentRun {
+  string id = 1;
+  string work_item_id = 2;
+  string status = 3;
+  string command = 4;
+  int32 exit_code = 5;
+  string summary = 6;
+  google.protobuf.Timestamp started_at = 7;
+  google.protobuf.Timestamp finished_at = 8;
+  string agent_issuer = 9;
+  string agent_subject = 10;
+}
+
+message StartAgentRunRequest {
+  WriteOptions options = 1;
+  string id = 2;
+  string lease_token = 3;
+  string command = 4;
+}
+
+message StartAgentRunResponse {
+  AgentRun agent_run = 1;
+}
+
+message FinishAgentRunRequest {
+  WriteOptions options = 1;
+  string id = 2;
+  string status = 3;
+  int32 exit_code = 4;
+  string summary = 5;
+}
+
+message FinishAgentRunResponse {
+  AgentRun agent_run = 1;
+}
+
+message ListAgentRunsRequest {
+  string work_item_id = 1;
+}
+
+message ListAgentRunsResponse {
+  repeated AgentRun agent_runs = 1;
+}
+
 message ListWorkItemsRequest {
   string product_id = 1;
   WorkItemType type = 2;
@@ -350,6 +394,9 @@ service WorkItemService {
   rpc ClaimWorkItem(ClaimWorkItemRequest) returns (ClaimWorkItemResponse);
   rpc RenewClaim(RenewClaimRequest) returns (RenewClaimResponse);
   rpc ReleaseClaim(ReleaseClaimRequest) returns (ReleaseClaimResponse);
+  rpc StartAgentRun(StartAgentRunRequest) returns (StartAgentRunResponse);
+  rpc FinishAgentRun(FinishAgentRunRequest) returns (FinishAgentRunResponse);
+  rpc ListAgentRuns(ListAgentRunsRequest) returns (ListAgentRunsResponse);
   rpc ListWorkItems(ListWorkItemsRequest) returns (ListWorkItemsResponse);
   rpc SearchWorkItems(SearchWorkItemsRequest) returns (SearchWorkItemsResponse);
   rpc AddComment(AddCommentRequest) returns (AddCommentResponse);

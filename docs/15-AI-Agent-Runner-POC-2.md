@@ -10,10 +10,12 @@
 service account token
 → ListWorkItems(only_mine, TODO/OPEN)
 → ClaimWorkItem(lease)
+→ StartAgentRun（agent_runs 台账）
 → RenewClaim 心跳
 → 执行命令/工具
 → AddComment + LogWork（可选）
 → Transition IN_PROGRESS → IN_REVIEW
+→ FinishAgentRun(SUCCEEDED/FAILED)
 → ReleaseClaim
 ```
 
@@ -52,7 +54,8 @@ go run ./cmd/agent-runner \
 | `-timeout` | 5m | 命令超时 |
 | `-no-worklog` | false | 不记工时 |
 
-runner 用 `[agent-run:<id>]` 前缀写评论/工时备注，方便人类复核时定位一次运行。
+runner 用 `[agent-run:<id>]` 前缀写评论/工时备注；`agent_runs` 台账记录
+`status/command/exit_code/summary/started_at/finished_at`，工作项详情页会列出运行历史。
 
 ## 3. 本地实测
 
@@ -79,10 +82,10 @@ done: item=AGENT-2 status=IN_REVIEW
 - [x] 事件审计 actor_type=AGENT。
 - [ ] 生产把 `sh -c` 换成沙箱化工具；runner 不持有生产凭据。
 - [ ] 长任务断点续跑/幂等：同一 run 重试不重复副作用（需要 run 表/工具幂等）。
-- [ ] Web 展示 run 历史；当前只能通过评论前缀和事件查。
+- [x] `agent_runs` 台账 + Web 运行历史。
 
 ## 5. 边界
 
 - runner 是参考实现，不是 devmaster 核心；不应把 shell 执行放进 server。
 - 生产 agent 应在独立进程/沙箱运行，只拿 devmaster API token 和任务所需的最小工具权限。
-- `agent_run_id` 目前写在评论/工时文本里；若要做可查询的 run 台账，下一步加 `agent_runs` 表。
+- `agent_runs` 已建；评论/工时仍用 `[agent-run:<id>]` 文本关联，后续可加外键列做严格 join。

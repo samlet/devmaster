@@ -938,3 +938,85 @@ func hasRole(roles []string, role string) bool {
 	}
 	return false
 }
+
+func (s *WorkItemService) StartAgentRun(ctx context.Context, req *devv1.StartAgentRunRequest) (*devv1.StartAgentRunResponse, error) {
+	actor, err := workActorFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if _, _, err := requireWriteOptions(req.GetOptions()); err != nil {
+		return nil, err
+	}
+	id, err := uuid.Parse(strings.TrimSpace(req.GetId()))
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, "id must be a valid UUID")
+	}
+	run, err := s.service.StartAgentRun(ctx, actor, id, req.GetLeaseToken(), req.GetCommand())
+	if err != nil {
+		return nil, appError(s.logger, err)
+	}
+	return &devv1.StartAgentRunResponse{AgentRun: agentRunToProto(run)}, nil
+}
+
+func (s *WorkItemService) FinishAgentRun(ctx context.Context, req *devv1.FinishAgentRunRequest) (*devv1.FinishAgentRunResponse, error) {
+	actor, err := workActorFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if _, _, err := requireWriteOptions(req.GetOptions()); err != nil {
+		return nil, err
+	}
+	id, err := uuid.Parse(strings.TrimSpace(req.GetId()))
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, "id must be a valid UUID")
+	}
+	run, err := s.service.FinishAgentRun(ctx, actor, id,
+		workitemdomain.AgentRunStatus(strings.ToUpper(strings.TrimSpace(req.GetStatus()))),
+		int(req.GetExitCode()), req.GetSummary())
+	if err != nil {
+		return nil, appError(s.logger, err)
+	}
+	return &devv1.FinishAgentRunResponse{AgentRun: agentRunToProto(run)}, nil
+}
+
+func (s *WorkItemService) ListAgentRuns(ctx context.Context, req *devv1.ListAgentRunsRequest) (*devv1.ListAgentRunsResponse, error) {
+	actor, err := workActorFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, err := uuid.Parse(strings.TrimSpace(req.GetWorkItemId()))
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, "work_item_id must be a valid UUID")
+	}
+	runs, err := s.service.ListAgentRuns(ctx, actor, id)
+	if err != nil {
+		return nil, appError(s.logger, err)
+	}
+	out := make([]*devv1.AgentRun, 0, len(runs))
+	for _, run := range runs {
+		out = append(out, agentRunToProto(run))
+	}
+	return &devv1.ListAgentRunsResponse{AgentRuns: out}, nil
+}
+
+func agentRunToProto(run workitemdomain.AgentRun) *devv1.AgentRun {
+	out := &devv1.AgentRun{
+		Id:           run.ID.String(),
+		WorkItemId:   run.WorkItemID.String(),
+		Status:       string(run.Status),
+		Command:      run.Command,
+		AgentIssuer:  run.AgentIssuer,
+		AgentSubject: run.AgentSubject,
+		StartedAt:    timestamppb.New(run.StartedAt),
+	}
+	if run.ExitCode != nil {
+		out.ExitCode = int32(*run.ExitCode)
+	}
+	if run.Summary != nil {
+		out.Summary = *run.Summary
+	}
+	if run.FinishedAt != nil {
+		out.FinishedAt = timestamppb.New(*run.FinishedAt)
+	}
+	return out
+}

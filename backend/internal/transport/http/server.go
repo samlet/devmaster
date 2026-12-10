@@ -61,6 +61,7 @@ type WorkItemReader interface {
 	ListComments(ctx context.Context, actor workitemapplication.Actor, workItemID uuid.UUID) ([]workitemdomain.Comment, error)
 	ListLinks(ctx context.Context, actor workitemapplication.Actor, workItemID uuid.UUID) ([]workitemdomain.Link, error)
 	ListEvents(ctx context.Context, actor workitemapplication.Actor, workItemID uuid.UUID) ([]workitemapplication.EventRecord, error)
+	ListAgentRuns(ctx context.Context, actor workitemapplication.Actor, workItemID uuid.UUID) ([]workitemdomain.AgentRun, error)
 }
 
 // WorkItemWriter 是工作项的写端口：创建、编辑、指派、流转。
@@ -2306,6 +2307,11 @@ func (s *Server) handleWorkItemDetail(w http.ResponseWriter, r *http.Request) {
 		s.writeAppError(w, "list events failed", err)
 		return
 	}
+	agentRuns, err := s.workItems.ListAgentRuns(r.Context(), actor, item.ID)
+	if err != nil {
+		s.writeAppError(w, "list agent runs failed", err)
+		return
+	}
 
 	commentViews := make([]map[string]any, 0, len(comments))
 	for _, comment := range comments {
@@ -2343,6 +2349,27 @@ func (s *Server) handleWorkItemDetail(w http.ResponseWriter, r *http.Request) {
 			incoming = append(incoming, entry)
 		}
 	}
+	runViews := make([]map[string]any, 0, len(agentRuns))
+	for _, run := range agentRuns {
+		entry := map[string]any{
+			"id":            run.ID.String(),
+			"status":        string(run.Status),
+			"command":       run.Command,
+			"agent_subject": run.AgentSubject,
+			"agent_issuer":  run.AgentIssuer,
+			"started_at":    run.StartedAt.Format(time.RFC3339),
+		}
+		if run.ExitCode != nil {
+			entry["exit_code"] = *run.ExitCode
+		}
+		if run.Summary != nil {
+			entry["summary"] = *run.Summary
+		}
+		if run.FinishedAt != nil {
+			entry["finished_at"] = run.FinishedAt.Format(time.RFC3339)
+		}
+		runViews = append(runViews, entry)
+	}
 	eventViews := make([]map[string]any, 0, len(events))
 	for _, event := range events {
 		entry := map[string]any{
@@ -2362,10 +2389,11 @@ func (s *Server) handleWorkItemDetail(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"item":     workItemToView(item),
-		"comments": commentViews,
-		"links":    map[string]any{"outgoing": outgoing, "incoming": incoming},
-		"events":   eventViews,
+		"item":       workItemToView(item),
+		"comments":   commentViews,
+		"links":      map[string]any{"outgoing": outgoing, "incoming": incoming},
+		"events":     eventViews,
+		"agent_runs": runViews,
 	})
 }
 

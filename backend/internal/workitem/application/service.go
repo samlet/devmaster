@@ -52,6 +52,9 @@ type Repository interface {
 	ListLinks(ctx context.Context, organizationID, workItemID uuid.UUID) ([]domain.Link, error)
 	ListEvents(ctx context.Context, organizationID, workItemID uuid.UUID) ([]EventRecord, error)
 	Claim(ctx context.Context, organizationID, workItemID uuid.UUID, agentIssuer, agentSubject string, leaseSeconds int) (domain.Claim, error)
+	StartAgentRun(ctx context.Context, organizationID, workItemID uuid.UUID, agentIssuer, agentSubject, leaseToken, command string) (domain.AgentRun, error)
+	FinishAgentRun(ctx context.Context, organizationID, runID uuid.UUID, agentIssuer, agentSubject string, status domain.AgentRunStatus, exitCode int, summary string) (domain.AgentRun, error)
+	ListAgentRuns(ctx context.Context, organizationID, workItemID uuid.UUID) ([]domain.AgentRun, error)
 	RenewClaim(ctx context.Context, organizationID, workItemID uuid.UUID, agentIssuer, agentSubject string, token uuid.UUID, leaseSeconds int) (domain.Claim, error)
 	ReleaseClaim(ctx context.Context, organizationID, workItemID uuid.UUID, agentIssuer, agentSubject string, token uuid.UUID) error
 }
@@ -568,4 +571,29 @@ func (s *Service) ReleaseClaim(ctx context.Context, actor Actor, workItemID uuid
 		return apperr.Invalid("lease_token", "is required")
 	}
 	return s.repo.ReleaseClaim(ctx, actor.OrganizationID, workItemID, actor.Issuer, actor.Subject, token)
+}
+
+// StartAgentRun 在有效 claim 下开一次运行台账。
+func (s *Service) StartAgentRun(ctx context.Context, actor Actor, workItemID uuid.UUID, leaseToken, command string) (domain.AgentRun, error) {
+	if actor.Type != "AGENT" || actor.Issuer == "" {
+		return domain.AgentRun{}, apperr.FailedPrecondition("actor", "only an agent can start a run")
+	}
+	if uuid.Validate(leaseToken) != nil || strings.TrimSpace(command) == "" {
+		return domain.AgentRun{}, apperr.Invalid("run", "lease_token and command are required")
+	}
+	return s.repo.StartAgentRun(ctx, actor.OrganizationID, workItemID, actor.Issuer, actor.Subject, leaseToken, command)
+}
+
+func (s *Service) FinishAgentRun(ctx context.Context, actor Actor, runID uuid.UUID, status domain.AgentRunStatus, exitCode int, summary string) (domain.AgentRun, error) {
+	if actor.Type != "AGENT" || actor.Issuer == "" {
+		return domain.AgentRun{}, apperr.FailedPrecondition("actor", "only an agent can finish a run")
+	}
+	if status != domain.AgentRunSucceeded && status != domain.AgentRunFailed && status != domain.AgentRunAbandoned {
+		return domain.AgentRun{}, apperr.Invalid("status", "must be SUCCEEDED, FAILED or ABANDONED")
+	}
+	return s.repo.FinishAgentRun(ctx, actor.OrganizationID, runID, actor.Issuer, actor.Subject, status, exitCode, summary)
+}
+
+func (s *Service) ListAgentRuns(ctx context.Context, actor Actor, workItemID uuid.UUID) ([]domain.AgentRun, error) {
+	return s.repo.ListAgentRuns(ctx, actor.OrganizationID, workItemID)
 }

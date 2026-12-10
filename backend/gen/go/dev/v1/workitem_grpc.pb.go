@@ -27,6 +27,9 @@ const (
 	WorkItemService_ClaimWorkItem_FullMethodName      = "/dev.v1.WorkItemService/ClaimWorkItem"
 	WorkItemService_RenewClaim_FullMethodName         = "/dev.v1.WorkItemService/RenewClaim"
 	WorkItemService_ReleaseClaim_FullMethodName       = "/dev.v1.WorkItemService/ReleaseClaim"
+	WorkItemService_StartAgentRun_FullMethodName      = "/dev.v1.WorkItemService/StartAgentRun"
+	WorkItemService_FinishAgentRun_FullMethodName     = "/dev.v1.WorkItemService/FinishAgentRun"
+	WorkItemService_ListAgentRuns_FullMethodName      = "/dev.v1.WorkItemService/ListAgentRuns"
 	WorkItemService_ListWorkItems_FullMethodName      = "/dev.v1.WorkItemService/ListWorkItems"
 	WorkItemService_SearchWorkItems_FullMethodName    = "/dev.v1.WorkItemService/SearchWorkItems"
 	WorkItemService_AddComment_FullMethodName         = "/dev.v1.WorkItemService/AddComment"
@@ -49,6 +52,9 @@ type WorkItemServiceClient interface {
 	ClaimWorkItem(ctx context.Context, in *ClaimWorkItemRequest, opts ...grpc.CallOption) (*ClaimWorkItemResponse, error)
 	RenewClaim(ctx context.Context, in *RenewClaimRequest, opts ...grpc.CallOption) (*RenewClaimResponse, error)
 	ReleaseClaim(ctx context.Context, in *ReleaseClaimRequest, opts ...grpc.CallOption) (*ReleaseClaimResponse, error)
+	StartAgentRun(ctx context.Context, in *StartAgentRunRequest, opts ...grpc.CallOption) (*StartAgentRunResponse, error)
+	FinishAgentRun(ctx context.Context, in *FinishAgentRunRequest, opts ...grpc.CallOption) (*FinishAgentRunResponse, error)
+	ListAgentRuns(ctx context.Context, in *ListAgentRunsRequest, opts ...grpc.CallOption) (*ListAgentRunsResponse, error)
 	ListWorkItems(ctx context.Context, in *ListWorkItemsRequest, opts ...grpc.CallOption) (*ListWorkItemsResponse, error)
 	SearchWorkItems(ctx context.Context, in *SearchWorkItemsRequest, opts ...grpc.CallOption) (*SearchWorkItemsResponse, error)
 	AddComment(ctx context.Context, in *AddCommentRequest, opts ...grpc.CallOption) (*AddCommentResponse, error)
@@ -147,6 +153,36 @@ func (c *workItemServiceClient) ReleaseClaim(ctx context.Context, in *ReleaseCla
 	return out, nil
 }
 
+func (c *workItemServiceClient) StartAgentRun(ctx context.Context, in *StartAgentRunRequest, opts ...grpc.CallOption) (*StartAgentRunResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(StartAgentRunResponse)
+	err := c.cc.Invoke(ctx, WorkItemService_StartAgentRun_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workItemServiceClient) FinishAgentRun(ctx context.Context, in *FinishAgentRunRequest, opts ...grpc.CallOption) (*FinishAgentRunResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FinishAgentRunResponse)
+	err := c.cc.Invoke(ctx, WorkItemService_FinishAgentRun_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workItemServiceClient) ListAgentRuns(ctx context.Context, in *ListAgentRunsRequest, opts ...grpc.CallOption) (*ListAgentRunsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListAgentRunsResponse)
+	err := c.cc.Invoke(ctx, WorkItemService_ListAgentRuns_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *workItemServiceClient) ListWorkItems(ctx context.Context, in *ListWorkItemsRequest, opts ...grpc.CallOption) (*ListWorkItemsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListWorkItemsResponse)
@@ -239,6 +275,9 @@ type WorkItemServiceServer interface {
 	ClaimWorkItem(context.Context, *ClaimWorkItemRequest) (*ClaimWorkItemResponse, error)
 	RenewClaim(context.Context, *RenewClaimRequest) (*RenewClaimResponse, error)
 	ReleaseClaim(context.Context, *ReleaseClaimRequest) (*ReleaseClaimResponse, error)
+	StartAgentRun(context.Context, *StartAgentRunRequest) (*StartAgentRunResponse, error)
+	FinishAgentRun(context.Context, *FinishAgentRunRequest) (*FinishAgentRunResponse, error)
+	ListAgentRuns(context.Context, *ListAgentRunsRequest) (*ListAgentRunsResponse, error)
 	ListWorkItems(context.Context, *ListWorkItemsRequest) (*ListWorkItemsResponse, error)
 	SearchWorkItems(context.Context, *SearchWorkItemsRequest) (*SearchWorkItemsResponse, error)
 	AddComment(context.Context, *AddCommentRequest) (*AddCommentResponse, error)
@@ -280,6 +319,15 @@ func (UnimplementedWorkItemServiceServer) RenewClaim(context.Context, *RenewClai
 }
 func (UnimplementedWorkItemServiceServer) ReleaseClaim(context.Context, *ReleaseClaimRequest) (*ReleaseClaimResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ReleaseClaim not implemented")
+}
+func (UnimplementedWorkItemServiceServer) StartAgentRun(context.Context, *StartAgentRunRequest) (*StartAgentRunResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method StartAgentRun not implemented")
+}
+func (UnimplementedWorkItemServiceServer) FinishAgentRun(context.Context, *FinishAgentRunRequest) (*FinishAgentRunResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method FinishAgentRun not implemented")
+}
+func (UnimplementedWorkItemServiceServer) ListAgentRuns(context.Context, *ListAgentRunsRequest) (*ListAgentRunsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListAgentRuns not implemented")
 }
 func (UnimplementedWorkItemServiceServer) ListWorkItems(context.Context, *ListWorkItemsRequest) (*ListWorkItemsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListWorkItems not implemented")
@@ -470,6 +518,60 @@ func _WorkItemService_ReleaseClaim_Handler(srv interface{}, ctx context.Context,
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WorkItemService_StartAgentRun_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StartAgentRunRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkItemServiceServer).StartAgentRun(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkItemService_StartAgentRun_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkItemServiceServer).StartAgentRun(ctx, req.(*StartAgentRunRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkItemService_FinishAgentRun_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(FinishAgentRunRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkItemServiceServer).FinishAgentRun(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkItemService_FinishAgentRun_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkItemServiceServer).FinishAgentRun(ctx, req.(*FinishAgentRunRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkItemService_ListAgentRuns_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListAgentRunsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkItemServiceServer).ListAgentRuns(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkItemService_ListAgentRuns_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkItemServiceServer).ListAgentRuns(ctx, req.(*ListAgentRunsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _WorkItemService_ListWorkItems_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListWorkItemsRequest)
 	if err := dec(in); err != nil {
@@ -652,6 +754,18 @@ var WorkItemService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ReleaseClaim",
 			Handler:    _WorkItemService_ReleaseClaim_Handler,
+		},
+		{
+			MethodName: "StartAgentRun",
+			Handler:    _WorkItemService_StartAgentRun_Handler,
+		},
+		{
+			MethodName: "FinishAgentRun",
+			Handler:    _WorkItemService_FinishAgentRun_Handler,
+		},
+		{
+			MethodName: "ListAgentRuns",
+			Handler:    _WorkItemService_ListAgentRuns_Handler,
 		},
 		{
 			MethodName: "ListWorkItems",

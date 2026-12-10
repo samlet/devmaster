@@ -178,7 +178,7 @@ adapter release 模板：`deploy/cloud-pivot/devmaster-shared-adapter-release.ex
 
 - 租户键：RLS 用 `organization_id`；跨系统用 `organizations.code`；人身份仍是 `(issuer, sub)`。
 - 身份：orchard Organizations（D1）；Cloud Pivot 建 Keycloak Organization（D2）；本地成员关系做交叉校验。
-- 隔离：20 张业务表 `ENABLE` + `FORCE ROW LEVEL SECURITY`；owner/runtime/control/relay 四角色四 DSN，
+- 隔离：21 张业务表 `ENABLE` + `FORCE ROW LEVEL SECURITY`；owner/runtime/control/relay 四角色四 DSN，
   `relay` 是唯一 `BYPASSRLS` 角色且只授 outbox。
 - 生命周期：`/platform/v1/tenants` 开户/停用/恢复/导出/席位；SUSPENDED 写只读；导出一次性下载。
 - 集成：Gitea repo、PPM company_ref、approver tenant_id、artifact owner org、notify tenant_ref 逐租户解析。

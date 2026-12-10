@@ -1909,6 +1909,442 @@ func (*ReleaseClaimResponse) Descriptor() ([]byte, []int) {
 	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{16}
 }
 
+type AgentRun struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	WorkItemId    string                 `protobuf:"bytes,2,opt,name=work_item_id,json=workItemId,proto3" json:"work_item_id,omitempty"`
+	Status        string                 `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
+	Command       string                 `protobuf:"bytes,4,opt,name=command,proto3" json:"command,omitempty"`
+	ExitCode      int32                  `protobuf:"varint,5,opt,name=exit_code,json=exitCode,proto3" json:"exit_code,omitempty"`
+	Summary       string                 `protobuf:"bytes,6,opt,name=summary,proto3" json:"summary,omitempty"`
+	StartedAt     *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	FinishedAt    *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
+	AgentIssuer   string                 `protobuf:"bytes,9,opt,name=agent_issuer,json=agentIssuer,proto3" json:"agent_issuer,omitempty"`
+	AgentSubject  string                 `protobuf:"bytes,10,opt,name=agent_subject,json=agentSubject,proto3" json:"agent_subject,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AgentRun) Reset() {
+	*x = AgentRun{}
+	mi := &file_dev_v1_workitem_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentRun) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentRun) ProtoMessage() {}
+
+func (x *AgentRun) ProtoReflect() protoreflect.Message {
+	mi := &file_dev_v1_workitem_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentRun.ProtoReflect.Descriptor instead.
+func (*AgentRun) Descriptor() ([]byte, []int) {
+	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *AgentRun) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *AgentRun) GetWorkItemId() string {
+	if x != nil {
+		return x.WorkItemId
+	}
+	return ""
+}
+
+func (x *AgentRun) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *AgentRun) GetCommand() string {
+	if x != nil {
+		return x.Command
+	}
+	return ""
+}
+
+func (x *AgentRun) GetExitCode() int32 {
+	if x != nil {
+		return x.ExitCode
+	}
+	return 0
+}
+
+func (x *AgentRun) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+func (x *AgentRun) GetStartedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartedAt
+	}
+	return nil
+}
+
+func (x *AgentRun) GetFinishedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.FinishedAt
+	}
+	return nil
+}
+
+func (x *AgentRun) GetAgentIssuer() string {
+	if x != nil {
+		return x.AgentIssuer
+	}
+	return ""
+}
+
+func (x *AgentRun) GetAgentSubject() string {
+	if x != nil {
+		return x.AgentSubject
+	}
+	return ""
+}
+
+type StartAgentRunRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Options       *WriteOptions          `protobuf:"bytes,1,opt,name=options,proto3" json:"options,omitempty"`
+	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	LeaseToken    string                 `protobuf:"bytes,3,opt,name=lease_token,json=leaseToken,proto3" json:"lease_token,omitempty"`
+	Command       string                 `protobuf:"bytes,4,opt,name=command,proto3" json:"command,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartAgentRunRequest) Reset() {
+	*x = StartAgentRunRequest{}
+	mi := &file_dev_v1_workitem_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartAgentRunRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartAgentRunRequest) ProtoMessage() {}
+
+func (x *StartAgentRunRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dev_v1_workitem_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartAgentRunRequest.ProtoReflect.Descriptor instead.
+func (*StartAgentRunRequest) Descriptor() ([]byte, []int) {
+	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *StartAgentRunRequest) GetOptions() *WriteOptions {
+	if x != nil {
+		return x.Options
+	}
+	return nil
+}
+
+func (x *StartAgentRunRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *StartAgentRunRequest) GetLeaseToken() string {
+	if x != nil {
+		return x.LeaseToken
+	}
+	return ""
+}
+
+func (x *StartAgentRunRequest) GetCommand() string {
+	if x != nil {
+		return x.Command
+	}
+	return ""
+}
+
+type StartAgentRunResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AgentRun      *AgentRun              `protobuf:"bytes,1,opt,name=agent_run,json=agentRun,proto3" json:"agent_run,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartAgentRunResponse) Reset() {
+	*x = StartAgentRunResponse{}
+	mi := &file_dev_v1_workitem_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartAgentRunResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartAgentRunResponse) ProtoMessage() {}
+
+func (x *StartAgentRunResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dev_v1_workitem_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartAgentRunResponse.ProtoReflect.Descriptor instead.
+func (*StartAgentRunResponse) Descriptor() ([]byte, []int) {
+	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *StartAgentRunResponse) GetAgentRun() *AgentRun {
+	if x != nil {
+		return x.AgentRun
+	}
+	return nil
+}
+
+type FinishAgentRunRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Options       *WriteOptions          `protobuf:"bytes,1,opt,name=options,proto3" json:"options,omitempty"`
+	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	Status        string                 `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
+	ExitCode      int32                  `protobuf:"varint,4,opt,name=exit_code,json=exitCode,proto3" json:"exit_code,omitempty"`
+	Summary       string                 `protobuf:"bytes,5,opt,name=summary,proto3" json:"summary,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FinishAgentRunRequest) Reset() {
+	*x = FinishAgentRunRequest{}
+	mi := &file_dev_v1_workitem_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FinishAgentRunRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FinishAgentRunRequest) ProtoMessage() {}
+
+func (x *FinishAgentRunRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dev_v1_workitem_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FinishAgentRunRequest.ProtoReflect.Descriptor instead.
+func (*FinishAgentRunRequest) Descriptor() ([]byte, []int) {
+	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *FinishAgentRunRequest) GetOptions() *WriteOptions {
+	if x != nil {
+		return x.Options
+	}
+	return nil
+}
+
+func (x *FinishAgentRunRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *FinishAgentRunRequest) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *FinishAgentRunRequest) GetExitCode() int32 {
+	if x != nil {
+		return x.ExitCode
+	}
+	return 0
+}
+
+func (x *FinishAgentRunRequest) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+type FinishAgentRunResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AgentRun      *AgentRun              `protobuf:"bytes,1,opt,name=agent_run,json=agentRun,proto3" json:"agent_run,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FinishAgentRunResponse) Reset() {
+	*x = FinishAgentRunResponse{}
+	mi := &file_dev_v1_workitem_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FinishAgentRunResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FinishAgentRunResponse) ProtoMessage() {}
+
+func (x *FinishAgentRunResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dev_v1_workitem_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FinishAgentRunResponse.ProtoReflect.Descriptor instead.
+func (*FinishAgentRunResponse) Descriptor() ([]byte, []int) {
+	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *FinishAgentRunResponse) GetAgentRun() *AgentRun {
+	if x != nil {
+		return x.AgentRun
+	}
+	return nil
+}
+
+type ListAgentRunsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkItemId    string                 `protobuf:"bytes,1,opt,name=work_item_id,json=workItemId,proto3" json:"work_item_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAgentRunsRequest) Reset() {
+	*x = ListAgentRunsRequest{}
+	mi := &file_dev_v1_workitem_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAgentRunsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAgentRunsRequest) ProtoMessage() {}
+
+func (x *ListAgentRunsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dev_v1_workitem_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAgentRunsRequest.ProtoReflect.Descriptor instead.
+func (*ListAgentRunsRequest) Descriptor() ([]byte, []int) {
+	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ListAgentRunsRequest) GetWorkItemId() string {
+	if x != nil {
+		return x.WorkItemId
+	}
+	return ""
+}
+
+type ListAgentRunsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AgentRuns     []*AgentRun            `protobuf:"bytes,1,rep,name=agent_runs,json=agentRuns,proto3" json:"agent_runs,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAgentRunsResponse) Reset() {
+	*x = ListAgentRunsResponse{}
+	mi := &file_dev_v1_workitem_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAgentRunsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAgentRunsResponse) ProtoMessage() {}
+
+func (x *ListAgentRunsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dev_v1_workitem_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAgentRunsResponse.ProtoReflect.Descriptor instead.
+func (*ListAgentRunsResponse) Descriptor() ([]byte, []int) {
+	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ListAgentRunsResponse) GetAgentRuns() []*AgentRun {
+	if x != nil {
+		return x.AgentRuns
+	}
+	return nil
+}
+
 type ListWorkItemsRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	ProductId      string                 `protobuf:"bytes,1,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
@@ -1925,7 +2361,7 @@ type ListWorkItemsRequest struct {
 
 func (x *ListWorkItemsRequest) Reset() {
 	*x = ListWorkItemsRequest{}
-	mi := &file_dev_v1_workitem_proto_msgTypes[17]
+	mi := &file_dev_v1_workitem_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1937,7 +2373,7 @@ func (x *ListWorkItemsRequest) String() string {
 func (*ListWorkItemsRequest) ProtoMessage() {}
 
 func (x *ListWorkItemsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dev_v1_workitem_proto_msgTypes[17]
+	mi := &file_dev_v1_workitem_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1950,7 +2386,7 @@ func (x *ListWorkItemsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkItemsRequest.ProtoReflect.Descriptor instead.
 func (*ListWorkItemsRequest) Descriptor() ([]byte, []int) {
-	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{17}
+	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListWorkItemsRequest) GetProductId() string {
@@ -2019,7 +2455,7 @@ type ListWorkItemsResponse struct {
 
 func (x *ListWorkItemsResponse) Reset() {
 	*x = ListWorkItemsResponse{}
-	mi := &file_dev_v1_workitem_proto_msgTypes[18]
+	mi := &file_dev_v1_workitem_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2031,7 +2467,7 @@ func (x *ListWorkItemsResponse) String() string {
 func (*ListWorkItemsResponse) ProtoMessage() {}
 
 func (x *ListWorkItemsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dev_v1_workitem_proto_msgTypes[18]
+	mi := &file_dev_v1_workitem_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2044,7 +2480,7 @@ func (x *ListWorkItemsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkItemsResponse.ProtoReflect.Descriptor instead.
 func (*ListWorkItemsResponse) Descriptor() ([]byte, []int) {
-	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{18}
+	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ListWorkItemsResponse) GetWorkItems() []*WorkItem {
@@ -2072,7 +2508,7 @@ type SearchWorkItemsRequest struct {
 
 func (x *SearchWorkItemsRequest) Reset() {
 	*x = SearchWorkItemsRequest{}
-	mi := &file_dev_v1_workitem_proto_msgTypes[19]
+	mi := &file_dev_v1_workitem_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2084,7 +2520,7 @@ func (x *SearchWorkItemsRequest) String() string {
 func (*SearchWorkItemsRequest) ProtoMessage() {}
 
 func (x *SearchWorkItemsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dev_v1_workitem_proto_msgTypes[19]
+	mi := &file_dev_v1_workitem_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2097,7 +2533,7 @@ func (x *SearchWorkItemsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchWorkItemsRequest.ProtoReflect.Descriptor instead.
 func (*SearchWorkItemsRequest) Descriptor() ([]byte, []int) {
-	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{19}
+	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *SearchWorkItemsRequest) GetProductId() string {
@@ -2131,7 +2567,7 @@ type SearchWorkItemsResponse struct {
 
 func (x *SearchWorkItemsResponse) Reset() {
 	*x = SearchWorkItemsResponse{}
-	mi := &file_dev_v1_workitem_proto_msgTypes[20]
+	mi := &file_dev_v1_workitem_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2143,7 +2579,7 @@ func (x *SearchWorkItemsResponse) String() string {
 func (*SearchWorkItemsResponse) ProtoMessage() {}
 
 func (x *SearchWorkItemsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dev_v1_workitem_proto_msgTypes[20]
+	mi := &file_dev_v1_workitem_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2156,7 +2592,7 @@ func (x *SearchWorkItemsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchWorkItemsResponse.ProtoReflect.Descriptor instead.
 func (*SearchWorkItemsResponse) Descriptor() ([]byte, []int) {
-	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{20}
+	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *SearchWorkItemsResponse) GetWorkItems() []*WorkItem {
@@ -2187,7 +2623,7 @@ type Comment struct {
 
 func (x *Comment) Reset() {
 	*x = Comment{}
-	mi := &file_dev_v1_workitem_proto_msgTypes[21]
+	mi := &file_dev_v1_workitem_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2199,7 +2635,7 @@ func (x *Comment) String() string {
 func (*Comment) ProtoMessage() {}
 
 func (x *Comment) ProtoReflect() protoreflect.Message {
-	mi := &file_dev_v1_workitem_proto_msgTypes[21]
+	mi := &file_dev_v1_workitem_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2212,7 +2648,7 @@ func (x *Comment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Comment.ProtoReflect.Descriptor instead.
 func (*Comment) Descriptor() ([]byte, []int) {
-	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{21}
+	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *Comment) GetId() string {
@@ -2268,7 +2704,7 @@ type AddCommentRequest struct {
 
 func (x *AddCommentRequest) Reset() {
 	*x = AddCommentRequest{}
-	mi := &file_dev_v1_workitem_proto_msgTypes[22]
+	mi := &file_dev_v1_workitem_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2280,7 +2716,7 @@ func (x *AddCommentRequest) String() string {
 func (*AddCommentRequest) ProtoMessage() {}
 
 func (x *AddCommentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dev_v1_workitem_proto_msgTypes[22]
+	mi := &file_dev_v1_workitem_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2293,7 +2729,7 @@ func (x *AddCommentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddCommentRequest.ProtoReflect.Descriptor instead.
 func (*AddCommentRequest) Descriptor() ([]byte, []int) {
-	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{22}
+	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *AddCommentRequest) GetOptions() *WriteOptions {
@@ -2326,7 +2762,7 @@ type AddCommentResponse struct {
 
 func (x *AddCommentResponse) Reset() {
 	*x = AddCommentResponse{}
-	mi := &file_dev_v1_workitem_proto_msgTypes[23]
+	mi := &file_dev_v1_workitem_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2338,7 +2774,7 @@ func (x *AddCommentResponse) String() string {
 func (*AddCommentResponse) ProtoMessage() {}
 
 func (x *AddCommentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dev_v1_workitem_proto_msgTypes[23]
+	mi := &file_dev_v1_workitem_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2351,7 +2787,7 @@ func (x *AddCommentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddCommentResponse.ProtoReflect.Descriptor instead.
 func (*AddCommentResponse) Descriptor() ([]byte, []int) {
-	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{23}
+	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *AddCommentResponse) GetComment() *Comment {
@@ -2370,7 +2806,7 @@ type ListCommentsRequest struct {
 
 func (x *ListCommentsRequest) Reset() {
 	*x = ListCommentsRequest{}
-	mi := &file_dev_v1_workitem_proto_msgTypes[24]
+	mi := &file_dev_v1_workitem_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2382,7 +2818,7 @@ func (x *ListCommentsRequest) String() string {
 func (*ListCommentsRequest) ProtoMessage() {}
 
 func (x *ListCommentsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dev_v1_workitem_proto_msgTypes[24]
+	mi := &file_dev_v1_workitem_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2395,7 +2831,7 @@ func (x *ListCommentsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCommentsRequest.ProtoReflect.Descriptor instead.
 func (*ListCommentsRequest) Descriptor() ([]byte, []int) {
-	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{24}
+	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ListCommentsRequest) GetWorkItemId() string {
@@ -2414,7 +2850,7 @@ type ListCommentsResponse struct {
 
 func (x *ListCommentsResponse) Reset() {
 	*x = ListCommentsResponse{}
-	mi := &file_dev_v1_workitem_proto_msgTypes[25]
+	mi := &file_dev_v1_workitem_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2426,7 +2862,7 @@ func (x *ListCommentsResponse) String() string {
 func (*ListCommentsResponse) ProtoMessage() {}
 
 func (x *ListCommentsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dev_v1_workitem_proto_msgTypes[25]
+	mi := &file_dev_v1_workitem_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2439,7 +2875,7 @@ func (x *ListCommentsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCommentsResponse.ProtoReflect.Descriptor instead.
 func (*ListCommentsResponse) Descriptor() ([]byte, []int) {
-	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{25}
+	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ListCommentsResponse) GetComments() []*Comment {
@@ -2463,7 +2899,7 @@ type Link struct {
 
 func (x *Link) Reset() {
 	*x = Link{}
-	mi := &file_dev_v1_workitem_proto_msgTypes[26]
+	mi := &file_dev_v1_workitem_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2475,7 +2911,7 @@ func (x *Link) String() string {
 func (*Link) ProtoMessage() {}
 
 func (x *Link) ProtoReflect() protoreflect.Message {
-	mi := &file_dev_v1_workitem_proto_msgTypes[26]
+	mi := &file_dev_v1_workitem_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2488,7 +2924,7 @@ func (x *Link) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Link.ProtoReflect.Descriptor instead.
 func (*Link) Descriptor() ([]byte, []int) {
-	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{26}
+	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *Link) GetId() string {
@@ -2545,7 +2981,7 @@ type AddLinkRequest struct {
 
 func (x *AddLinkRequest) Reset() {
 	*x = AddLinkRequest{}
-	mi := &file_dev_v1_workitem_proto_msgTypes[27]
+	mi := &file_dev_v1_workitem_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2557,7 +2993,7 @@ func (x *AddLinkRequest) String() string {
 func (*AddLinkRequest) ProtoMessage() {}
 
 func (x *AddLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dev_v1_workitem_proto_msgTypes[27]
+	mi := &file_dev_v1_workitem_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2570,7 +3006,7 @@ func (x *AddLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddLinkRequest.ProtoReflect.Descriptor instead.
 func (*AddLinkRequest) Descriptor() ([]byte, []int) {
-	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{27}
+	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *AddLinkRequest) GetOptions() *WriteOptions {
@@ -2610,7 +3046,7 @@ type AddLinkResponse struct {
 
 func (x *AddLinkResponse) Reset() {
 	*x = AddLinkResponse{}
-	mi := &file_dev_v1_workitem_proto_msgTypes[28]
+	mi := &file_dev_v1_workitem_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2622,7 +3058,7 @@ func (x *AddLinkResponse) String() string {
 func (*AddLinkResponse) ProtoMessage() {}
 
 func (x *AddLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dev_v1_workitem_proto_msgTypes[28]
+	mi := &file_dev_v1_workitem_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2635,7 +3071,7 @@ func (x *AddLinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddLinkResponse.ProtoReflect.Descriptor instead.
 func (*AddLinkResponse) Descriptor() ([]byte, []int) {
-	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{28}
+	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *AddLinkResponse) GetLink() *Link {
@@ -2657,7 +3093,7 @@ type RemoveLinkRequest struct {
 
 func (x *RemoveLinkRequest) Reset() {
 	*x = RemoveLinkRequest{}
-	mi := &file_dev_v1_workitem_proto_msgTypes[29]
+	mi := &file_dev_v1_workitem_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2669,7 +3105,7 @@ func (x *RemoveLinkRequest) String() string {
 func (*RemoveLinkRequest) ProtoMessage() {}
 
 func (x *RemoveLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dev_v1_workitem_proto_msgTypes[29]
+	mi := &file_dev_v1_workitem_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2682,7 +3118,7 @@ func (x *RemoveLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveLinkRequest.ProtoReflect.Descriptor instead.
 func (*RemoveLinkRequest) Descriptor() ([]byte, []int) {
-	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{29}
+	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *RemoveLinkRequest) GetOptions() *WriteOptions {
@@ -2721,7 +3157,7 @@ type RemoveLinkResponse struct {
 
 func (x *RemoveLinkResponse) Reset() {
 	*x = RemoveLinkResponse{}
-	mi := &file_dev_v1_workitem_proto_msgTypes[30]
+	mi := &file_dev_v1_workitem_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2733,7 +3169,7 @@ func (x *RemoveLinkResponse) String() string {
 func (*RemoveLinkResponse) ProtoMessage() {}
 
 func (x *RemoveLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dev_v1_workitem_proto_msgTypes[30]
+	mi := &file_dev_v1_workitem_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2746,7 +3182,7 @@ func (x *RemoveLinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveLinkResponse.ProtoReflect.Descriptor instead.
 func (*RemoveLinkResponse) Descriptor() ([]byte, []int) {
-	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{30}
+	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{37}
 }
 
 type ListLinksRequest struct {
@@ -2758,7 +3194,7 @@ type ListLinksRequest struct {
 
 func (x *ListLinksRequest) Reset() {
 	*x = ListLinksRequest{}
-	mi := &file_dev_v1_workitem_proto_msgTypes[31]
+	mi := &file_dev_v1_workitem_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2770,7 +3206,7 @@ func (x *ListLinksRequest) String() string {
 func (*ListLinksRequest) ProtoMessage() {}
 
 func (x *ListLinksRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dev_v1_workitem_proto_msgTypes[31]
+	mi := &file_dev_v1_workitem_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2783,7 +3219,7 @@ func (x *ListLinksRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListLinksRequest.ProtoReflect.Descriptor instead.
 func (*ListLinksRequest) Descriptor() ([]byte, []int) {
-	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{31}
+	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ListLinksRequest) GetWorkItemId() string {
@@ -2802,7 +3238,7 @@ type ListLinksResponse struct {
 
 func (x *ListLinksResponse) Reset() {
 	*x = ListLinksResponse{}
-	mi := &file_dev_v1_workitem_proto_msgTypes[32]
+	mi := &file_dev_v1_workitem_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2814,7 +3250,7 @@ func (x *ListLinksResponse) String() string {
 func (*ListLinksResponse) ProtoMessage() {}
 
 func (x *ListLinksResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dev_v1_workitem_proto_msgTypes[32]
+	mi := &file_dev_v1_workitem_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2827,7 +3263,7 @@ func (x *ListLinksResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListLinksResponse.ProtoReflect.Descriptor instead.
 func (*ListLinksResponse) Descriptor() ([]byte, []int) {
-	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{32}
+	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ListLinksResponse) GetLinks() []*Link {
@@ -2851,7 +3287,7 @@ type WorkItemEvent struct {
 
 func (x *WorkItemEvent) Reset() {
 	*x = WorkItemEvent{}
-	mi := &file_dev_v1_workitem_proto_msgTypes[33]
+	mi := &file_dev_v1_workitem_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2863,7 +3299,7 @@ func (x *WorkItemEvent) String() string {
 func (*WorkItemEvent) ProtoMessage() {}
 
 func (x *WorkItemEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_dev_v1_workitem_proto_msgTypes[33]
+	mi := &file_dev_v1_workitem_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2876,7 +3312,7 @@ func (x *WorkItemEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkItemEvent.ProtoReflect.Descriptor instead.
 func (*WorkItemEvent) Descriptor() ([]byte, []int) {
-	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{33}
+	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *WorkItemEvent) GetEventType() string {
@@ -2930,7 +3366,7 @@ type ListWorkItemEventsRequest struct {
 
 func (x *ListWorkItemEventsRequest) Reset() {
 	*x = ListWorkItemEventsRequest{}
-	mi := &file_dev_v1_workitem_proto_msgTypes[34]
+	mi := &file_dev_v1_workitem_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2942,7 +3378,7 @@ func (x *ListWorkItemEventsRequest) String() string {
 func (*ListWorkItemEventsRequest) ProtoMessage() {}
 
 func (x *ListWorkItemEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dev_v1_workitem_proto_msgTypes[34]
+	mi := &file_dev_v1_workitem_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2955,7 +3391,7 @@ func (x *ListWorkItemEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkItemEventsRequest.ProtoReflect.Descriptor instead.
 func (*ListWorkItemEventsRequest) Descriptor() ([]byte, []int) {
-	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{34}
+	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ListWorkItemEventsRequest) GetWorkItemId() string {
@@ -2974,7 +3410,7 @@ type ListWorkItemEventsResponse struct {
 
 func (x *ListWorkItemEventsResponse) Reset() {
 	*x = ListWorkItemEventsResponse{}
-	mi := &file_dev_v1_workitem_proto_msgTypes[35]
+	mi := &file_dev_v1_workitem_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2986,7 +3422,7 @@ func (x *ListWorkItemEventsResponse) String() string {
 func (*ListWorkItemEventsResponse) ProtoMessage() {}
 
 func (x *ListWorkItemEventsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dev_v1_workitem_proto_msgTypes[35]
+	mi := &file_dev_v1_workitem_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2999,7 +3435,7 @@ func (x *ListWorkItemEventsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkItemEventsResponse.ProtoReflect.Descriptor instead.
 func (*ListWorkItemEventsResponse) Descriptor() ([]byte, []int) {
-	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{35}
+	return file_dev_v1_workitem_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ListWorkItemEventsResponse) GetEvents() []*WorkItemEvent {
@@ -3195,7 +3631,44 @@ const file_dev_v1_workitem_proto_rawDesc = "" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x1f\n" +
 	"\vlease_token\x18\x03 \x01(\tR\n" +
 	"leaseToken\"\x16\n" +
-	"\x14ReleaseClaimResponse\"\xb9\x02\n" +
+	"\x14ReleaseClaimResponse\"\xe5\x02\n" +
+	"\bAgentRun\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12 \n" +
+	"\fwork_item_id\x18\x02 \x01(\tR\n" +
+	"workItemId\x12\x16\n" +
+	"\x06status\x18\x03 \x01(\tR\x06status\x12\x18\n" +
+	"\acommand\x18\x04 \x01(\tR\acommand\x12\x1b\n" +
+	"\texit_code\x18\x05 \x01(\x05R\bexitCode\x12\x18\n" +
+	"\asummary\x18\x06 \x01(\tR\asummary\x129\n" +
+	"\n" +
+	"started_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x12;\n" +
+	"\vfinished_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"finishedAt\x12!\n" +
+	"\fagent_issuer\x18\t \x01(\tR\vagentIssuer\x12#\n" +
+	"\ragent_subject\x18\n" +
+	" \x01(\tR\fagentSubject\"\x91\x01\n" +
+	"\x14StartAgentRunRequest\x12.\n" +
+	"\aoptions\x18\x01 \x01(\v2\x14.dev.v1.WriteOptionsR\aoptions\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12\x1f\n" +
+	"\vlease_token\x18\x03 \x01(\tR\n" +
+	"leaseToken\x12\x18\n" +
+	"\acommand\x18\x04 \x01(\tR\acommand\"F\n" +
+	"\x15StartAgentRunResponse\x12-\n" +
+	"\tagent_run\x18\x01 \x01(\v2\x10.dev.v1.AgentRunR\bagentRun\"\xa6\x01\n" +
+	"\x15FinishAgentRunRequest\x12.\n" +
+	"\aoptions\x18\x01 \x01(\v2\x14.dev.v1.WriteOptionsR\aoptions\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12\x16\n" +
+	"\x06status\x18\x03 \x01(\tR\x06status\x12\x1b\n" +
+	"\texit_code\x18\x04 \x01(\x05R\bexitCode\x12\x18\n" +
+	"\asummary\x18\x05 \x01(\tR\asummary\"G\n" +
+	"\x16FinishAgentRunResponse\x12-\n" +
+	"\tagent_run\x18\x01 \x01(\v2\x10.dev.v1.AgentRunR\bagentRun\"8\n" +
+	"\x14ListAgentRunsRequest\x12 \n" +
+	"\fwork_item_id\x18\x01 \x01(\tR\n" +
+	"workItemId\"H\n" +
+	"\x15ListAgentRunsResponse\x12/\n" +
+	"\n" +
+	"agent_runs\x18\x01 \x03(\v2\x10.dev.v1.AgentRunR\tagentRuns\"\xb9\x02\n" +
 	"\x14ListWorkItemsRequest\x12\x1d\n" +
 	"\n" +
 	"product_id\x18\x01 \x01(\tR\tproductId\x12(\n" +
@@ -3333,7 +3806,7 @@ const file_dev_v1_workitem_proto_rawDesc = "" +
 	"\x14LINK_TYPE_BLOCKED_BY\x10\x02\x12\x15\n" +
 	"\x11LINK_TYPE_RELATES\x10\x03\x12\x18\n" +
 	"\x14LINK_TYPE_DUPLICATES\x10\x04\x12\x14\n" +
-	"\x10LINK_TYPE_CAUSES\x10\x052\xd9\t\n" +
+	"\x10LINK_TYPE_CAUSES\x10\x052\xc6\v\n" +
 	"\x0fWorkItemService\x12O\n" +
 	"\x0eCreateWorkItem\x12\x1d.dev.v1.CreateWorkItemRequest\x1a\x1e.dev.v1.CreateWorkItemResponse\x12F\n" +
 	"\vGetWorkItem\x12\x1a.dev.v1.GetWorkItemRequest\x1a\x1b.dev.v1.GetWorkItemResponse\x12O\n" +
@@ -3344,6 +3817,9 @@ const file_dev_v1_workitem_proto_rawDesc = "" +
 	"\n" +
 	"RenewClaim\x12\x19.dev.v1.RenewClaimRequest\x1a\x1a.dev.v1.RenewClaimResponse\x12I\n" +
 	"\fReleaseClaim\x12\x1b.dev.v1.ReleaseClaimRequest\x1a\x1c.dev.v1.ReleaseClaimResponse\x12L\n" +
+	"\rStartAgentRun\x12\x1c.dev.v1.StartAgentRunRequest\x1a\x1d.dev.v1.StartAgentRunResponse\x12O\n" +
+	"\x0eFinishAgentRun\x12\x1d.dev.v1.FinishAgentRunRequest\x1a\x1e.dev.v1.FinishAgentRunResponse\x12L\n" +
+	"\rListAgentRuns\x12\x1c.dev.v1.ListAgentRunsRequest\x1a\x1d.dev.v1.ListAgentRunsResponse\x12L\n" +
 	"\rListWorkItems\x12\x1c.dev.v1.ListWorkItemsRequest\x1a\x1d.dev.v1.ListWorkItemsResponse\x12R\n" +
 	"\x0fSearchWorkItems\x12\x1e.dev.v1.SearchWorkItemsRequest\x1a\x1f.dev.v1.SearchWorkItemsResponse\x12C\n" +
 	"\n" +
@@ -3368,7 +3844,7 @@ func file_dev_v1_workitem_proto_rawDescGZIP() []byte {
 }
 
 var file_dev_v1_workitem_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_dev_v1_workitem_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
+var file_dev_v1_workitem_proto_msgTypes = make([]protoimpl.MessageInfo, 43)
 var file_dev_v1_workitem_proto_goTypes = []any{
 	(WorkItemType)(0),                  // 0: dev.v1.WorkItemType
 	(WorkItemStatus)(0),                // 1: dev.v1.WorkItemStatus
@@ -3393,29 +3869,36 @@ var file_dev_v1_workitem_proto_goTypes = []any{
 	(*RenewClaimResponse)(nil),         // 20: dev.v1.RenewClaimResponse
 	(*ReleaseClaimRequest)(nil),        // 21: dev.v1.ReleaseClaimRequest
 	(*ReleaseClaimResponse)(nil),       // 22: dev.v1.ReleaseClaimResponse
-	(*ListWorkItemsRequest)(nil),       // 23: dev.v1.ListWorkItemsRequest
-	(*ListWorkItemsResponse)(nil),      // 24: dev.v1.ListWorkItemsResponse
-	(*SearchWorkItemsRequest)(nil),     // 25: dev.v1.SearchWorkItemsRequest
-	(*SearchWorkItemsResponse)(nil),    // 26: dev.v1.SearchWorkItemsResponse
-	(*Comment)(nil),                    // 27: dev.v1.Comment
-	(*AddCommentRequest)(nil),          // 28: dev.v1.AddCommentRequest
-	(*AddCommentResponse)(nil),         // 29: dev.v1.AddCommentResponse
-	(*ListCommentsRequest)(nil),        // 30: dev.v1.ListCommentsRequest
-	(*ListCommentsResponse)(nil),       // 31: dev.v1.ListCommentsResponse
-	(*Link)(nil),                       // 32: dev.v1.Link
-	(*AddLinkRequest)(nil),             // 33: dev.v1.AddLinkRequest
-	(*AddLinkResponse)(nil),            // 34: dev.v1.AddLinkResponse
-	(*RemoveLinkRequest)(nil),          // 35: dev.v1.RemoveLinkRequest
-	(*RemoveLinkResponse)(nil),         // 36: dev.v1.RemoveLinkResponse
-	(*ListLinksRequest)(nil),           // 37: dev.v1.ListLinksRequest
-	(*ListLinksResponse)(nil),          // 38: dev.v1.ListLinksResponse
-	(*WorkItemEvent)(nil),              // 39: dev.v1.WorkItemEvent
-	(*ListWorkItemEventsRequest)(nil),  // 40: dev.v1.ListWorkItemEventsRequest
-	(*ListWorkItemEventsResponse)(nil), // 41: dev.v1.ListWorkItemEventsResponse
-	(*timestamppb.Timestamp)(nil),      // 42: google.protobuf.Timestamp
-	(*WriteOptions)(nil),               // 43: dev.v1.WriteOptions
-	(*PageRequest)(nil),                // 44: dev.v1.PageRequest
-	(*PageResponse)(nil),               // 45: dev.v1.PageResponse
+	(*AgentRun)(nil),                   // 23: dev.v1.AgentRun
+	(*StartAgentRunRequest)(nil),       // 24: dev.v1.StartAgentRunRequest
+	(*StartAgentRunResponse)(nil),      // 25: dev.v1.StartAgentRunResponse
+	(*FinishAgentRunRequest)(nil),      // 26: dev.v1.FinishAgentRunRequest
+	(*FinishAgentRunResponse)(nil),     // 27: dev.v1.FinishAgentRunResponse
+	(*ListAgentRunsRequest)(nil),       // 28: dev.v1.ListAgentRunsRequest
+	(*ListAgentRunsResponse)(nil),      // 29: dev.v1.ListAgentRunsResponse
+	(*ListWorkItemsRequest)(nil),       // 30: dev.v1.ListWorkItemsRequest
+	(*ListWorkItemsResponse)(nil),      // 31: dev.v1.ListWorkItemsResponse
+	(*SearchWorkItemsRequest)(nil),     // 32: dev.v1.SearchWorkItemsRequest
+	(*SearchWorkItemsResponse)(nil),    // 33: dev.v1.SearchWorkItemsResponse
+	(*Comment)(nil),                    // 34: dev.v1.Comment
+	(*AddCommentRequest)(nil),          // 35: dev.v1.AddCommentRequest
+	(*AddCommentResponse)(nil),         // 36: dev.v1.AddCommentResponse
+	(*ListCommentsRequest)(nil),        // 37: dev.v1.ListCommentsRequest
+	(*ListCommentsResponse)(nil),       // 38: dev.v1.ListCommentsResponse
+	(*Link)(nil),                       // 39: dev.v1.Link
+	(*AddLinkRequest)(nil),             // 40: dev.v1.AddLinkRequest
+	(*AddLinkResponse)(nil),            // 41: dev.v1.AddLinkResponse
+	(*RemoveLinkRequest)(nil),          // 42: dev.v1.RemoveLinkRequest
+	(*RemoveLinkResponse)(nil),         // 43: dev.v1.RemoveLinkResponse
+	(*ListLinksRequest)(nil),           // 44: dev.v1.ListLinksRequest
+	(*ListLinksResponse)(nil),          // 45: dev.v1.ListLinksResponse
+	(*WorkItemEvent)(nil),              // 46: dev.v1.WorkItemEvent
+	(*ListWorkItemEventsRequest)(nil),  // 47: dev.v1.ListWorkItemEventsRequest
+	(*ListWorkItemEventsResponse)(nil), // 48: dev.v1.ListWorkItemEventsResponse
+	(*timestamppb.Timestamp)(nil),      // 49: google.protobuf.Timestamp
+	(*WriteOptions)(nil),               // 50: dev.v1.WriteOptions
+	(*PageRequest)(nil),                // 51: dev.v1.PageRequest
+	(*PageResponse)(nil),               // 52: dev.v1.PageResponse
 }
 var file_dev_v1_workitem_proto_depIdxs = []int32{
 	0,  // 0: dev.v1.WorkItem.type:type_name -> dev.v1.WorkItemType
@@ -3423,94 +3906,107 @@ var file_dev_v1_workitem_proto_depIdxs = []int32{
 	2,  // 2: dev.v1.WorkItem.resolution:type_name -> dev.v1.Resolution
 	3,  // 3: dev.v1.WorkItem.priority:type_name -> dev.v1.Priority
 	4,  // 4: dev.v1.WorkItem.severity:type_name -> dev.v1.Severity
-	42, // 5: dev.v1.WorkItem.created_at:type_name -> google.protobuf.Timestamp
-	42, // 6: dev.v1.WorkItem.updated_at:type_name -> google.protobuf.Timestamp
-	42, // 7: dev.v1.WorkItem.resolved_at:type_name -> google.protobuf.Timestamp
-	42, // 8: dev.v1.WorkItem.closed_at:type_name -> google.protobuf.Timestamp
-	43, // 9: dev.v1.CreateWorkItemRequest.options:type_name -> dev.v1.WriteOptions
+	49, // 5: dev.v1.WorkItem.created_at:type_name -> google.protobuf.Timestamp
+	49, // 6: dev.v1.WorkItem.updated_at:type_name -> google.protobuf.Timestamp
+	49, // 7: dev.v1.WorkItem.resolved_at:type_name -> google.protobuf.Timestamp
+	49, // 8: dev.v1.WorkItem.closed_at:type_name -> google.protobuf.Timestamp
+	50, // 9: dev.v1.CreateWorkItemRequest.options:type_name -> dev.v1.WriteOptions
 	0,  // 10: dev.v1.CreateWorkItemRequest.type:type_name -> dev.v1.WorkItemType
 	3,  // 11: dev.v1.CreateWorkItemRequest.priority:type_name -> dev.v1.Priority
 	4,  // 12: dev.v1.CreateWorkItemRequest.severity:type_name -> dev.v1.Severity
 	6,  // 13: dev.v1.CreateWorkItemResponse.work_item:type_name -> dev.v1.WorkItem
 	6,  // 14: dev.v1.GetWorkItemResponse.work_item:type_name -> dev.v1.WorkItem
-	43, // 15: dev.v1.UpdateWorkItemRequest.options:type_name -> dev.v1.WriteOptions
+	50, // 15: dev.v1.UpdateWorkItemRequest.options:type_name -> dev.v1.WriteOptions
 	3,  // 16: dev.v1.UpdateWorkItemRequest.priority:type_name -> dev.v1.Priority
 	4,  // 17: dev.v1.UpdateWorkItemRequest.severity:type_name -> dev.v1.Severity
 	6,  // 18: dev.v1.UpdateWorkItemResponse.work_item:type_name -> dev.v1.WorkItem
-	43, // 19: dev.v1.TransitionWorkItemRequest.options:type_name -> dev.v1.WriteOptions
+	50, // 19: dev.v1.TransitionWorkItemRequest.options:type_name -> dev.v1.WriteOptions
 	1,  // 20: dev.v1.TransitionWorkItemRequest.to:type_name -> dev.v1.WorkItemStatus
 	2,  // 21: dev.v1.TransitionWorkItemRequest.resolution:type_name -> dev.v1.Resolution
 	6,  // 22: dev.v1.TransitionWorkItemResponse.work_item:type_name -> dev.v1.WorkItem
-	43, // 23: dev.v1.AssignWorkItemRequest.options:type_name -> dev.v1.WriteOptions
+	50, // 23: dev.v1.AssignWorkItemRequest.options:type_name -> dev.v1.WriteOptions
 	6,  // 24: dev.v1.AssignWorkItemResponse.work_item:type_name -> dev.v1.WorkItem
-	43, // 25: dev.v1.ClaimWorkItemRequest.options:type_name -> dev.v1.WriteOptions
+	50, // 25: dev.v1.ClaimWorkItemRequest.options:type_name -> dev.v1.WriteOptions
 	6,  // 26: dev.v1.ClaimWorkItemResponse.work_item:type_name -> dev.v1.WorkItem
-	42, // 27: dev.v1.ClaimWorkItemResponse.expires_at:type_name -> google.protobuf.Timestamp
-	43, // 28: dev.v1.RenewClaimRequest.options:type_name -> dev.v1.WriteOptions
-	42, // 29: dev.v1.RenewClaimResponse.expires_at:type_name -> google.protobuf.Timestamp
-	43, // 30: dev.v1.ReleaseClaimRequest.options:type_name -> dev.v1.WriteOptions
-	0,  // 31: dev.v1.ListWorkItemsRequest.type:type_name -> dev.v1.WorkItemType
-	1,  // 32: dev.v1.ListWorkItemsRequest.statuses:type_name -> dev.v1.WorkItemStatus
-	44, // 33: dev.v1.ListWorkItemsRequest.page:type_name -> dev.v1.PageRequest
-	6,  // 34: dev.v1.ListWorkItemsResponse.work_items:type_name -> dev.v1.WorkItem
-	45, // 35: dev.v1.ListWorkItemsResponse.page:type_name -> dev.v1.PageResponse
-	44, // 36: dev.v1.SearchWorkItemsRequest.page:type_name -> dev.v1.PageRequest
-	6,  // 37: dev.v1.SearchWorkItemsResponse.work_items:type_name -> dev.v1.WorkItem
-	45, // 38: dev.v1.SearchWorkItemsResponse.page:type_name -> dev.v1.PageResponse
-	42, // 39: dev.v1.Comment.created_at:type_name -> google.protobuf.Timestamp
-	42, // 40: dev.v1.Comment.edited_at:type_name -> google.protobuf.Timestamp
-	43, // 41: dev.v1.AddCommentRequest.options:type_name -> dev.v1.WriteOptions
-	27, // 42: dev.v1.AddCommentResponse.comment:type_name -> dev.v1.Comment
-	27, // 43: dev.v1.ListCommentsResponse.comments:type_name -> dev.v1.Comment
-	5,  // 44: dev.v1.Link.type:type_name -> dev.v1.LinkType
-	42, // 45: dev.v1.Link.created_at:type_name -> google.protobuf.Timestamp
-	43, // 46: dev.v1.AddLinkRequest.options:type_name -> dev.v1.WriteOptions
-	5,  // 47: dev.v1.AddLinkRequest.type:type_name -> dev.v1.LinkType
-	32, // 48: dev.v1.AddLinkResponse.link:type_name -> dev.v1.Link
-	43, // 49: dev.v1.RemoveLinkRequest.options:type_name -> dev.v1.WriteOptions
-	5,  // 50: dev.v1.RemoveLinkRequest.type:type_name -> dev.v1.LinkType
-	32, // 51: dev.v1.ListLinksResponse.links:type_name -> dev.v1.Link
-	1,  // 52: dev.v1.WorkItemEvent.from_status:type_name -> dev.v1.WorkItemStatus
-	1,  // 53: dev.v1.WorkItemEvent.to_status:type_name -> dev.v1.WorkItemStatus
-	42, // 54: dev.v1.WorkItemEvent.occurred_at:type_name -> google.protobuf.Timestamp
-	39, // 55: dev.v1.ListWorkItemEventsResponse.events:type_name -> dev.v1.WorkItemEvent
-	7,  // 56: dev.v1.WorkItemService.CreateWorkItem:input_type -> dev.v1.CreateWorkItemRequest
-	9,  // 57: dev.v1.WorkItemService.GetWorkItem:input_type -> dev.v1.GetWorkItemRequest
-	11, // 58: dev.v1.WorkItemService.UpdateWorkItem:input_type -> dev.v1.UpdateWorkItemRequest
-	13, // 59: dev.v1.WorkItemService.TransitionWorkItem:input_type -> dev.v1.TransitionWorkItemRequest
-	15, // 60: dev.v1.WorkItemService.AssignWorkItem:input_type -> dev.v1.AssignWorkItemRequest
-	17, // 61: dev.v1.WorkItemService.ClaimWorkItem:input_type -> dev.v1.ClaimWorkItemRequest
-	19, // 62: dev.v1.WorkItemService.RenewClaim:input_type -> dev.v1.RenewClaimRequest
-	21, // 63: dev.v1.WorkItemService.ReleaseClaim:input_type -> dev.v1.ReleaseClaimRequest
-	23, // 64: dev.v1.WorkItemService.ListWorkItems:input_type -> dev.v1.ListWorkItemsRequest
-	25, // 65: dev.v1.WorkItemService.SearchWorkItems:input_type -> dev.v1.SearchWorkItemsRequest
-	28, // 66: dev.v1.WorkItemService.AddComment:input_type -> dev.v1.AddCommentRequest
-	30, // 67: dev.v1.WorkItemService.ListComments:input_type -> dev.v1.ListCommentsRequest
-	33, // 68: dev.v1.WorkItemService.AddLink:input_type -> dev.v1.AddLinkRequest
-	35, // 69: dev.v1.WorkItemService.RemoveLink:input_type -> dev.v1.RemoveLinkRequest
-	37, // 70: dev.v1.WorkItemService.ListLinks:input_type -> dev.v1.ListLinksRequest
-	40, // 71: dev.v1.WorkItemService.ListWorkItemEvents:input_type -> dev.v1.ListWorkItemEventsRequest
-	8,  // 72: dev.v1.WorkItemService.CreateWorkItem:output_type -> dev.v1.CreateWorkItemResponse
-	10, // 73: dev.v1.WorkItemService.GetWorkItem:output_type -> dev.v1.GetWorkItemResponse
-	12, // 74: dev.v1.WorkItemService.UpdateWorkItem:output_type -> dev.v1.UpdateWorkItemResponse
-	14, // 75: dev.v1.WorkItemService.TransitionWorkItem:output_type -> dev.v1.TransitionWorkItemResponse
-	16, // 76: dev.v1.WorkItemService.AssignWorkItem:output_type -> dev.v1.AssignWorkItemResponse
-	18, // 77: dev.v1.WorkItemService.ClaimWorkItem:output_type -> dev.v1.ClaimWorkItemResponse
-	20, // 78: dev.v1.WorkItemService.RenewClaim:output_type -> dev.v1.RenewClaimResponse
-	22, // 79: dev.v1.WorkItemService.ReleaseClaim:output_type -> dev.v1.ReleaseClaimResponse
-	24, // 80: dev.v1.WorkItemService.ListWorkItems:output_type -> dev.v1.ListWorkItemsResponse
-	26, // 81: dev.v1.WorkItemService.SearchWorkItems:output_type -> dev.v1.SearchWorkItemsResponse
-	29, // 82: dev.v1.WorkItemService.AddComment:output_type -> dev.v1.AddCommentResponse
-	31, // 83: dev.v1.WorkItemService.ListComments:output_type -> dev.v1.ListCommentsResponse
-	34, // 84: dev.v1.WorkItemService.AddLink:output_type -> dev.v1.AddLinkResponse
-	36, // 85: dev.v1.WorkItemService.RemoveLink:output_type -> dev.v1.RemoveLinkResponse
-	38, // 86: dev.v1.WorkItemService.ListLinks:output_type -> dev.v1.ListLinksResponse
-	41, // 87: dev.v1.WorkItemService.ListWorkItemEvents:output_type -> dev.v1.ListWorkItemEventsResponse
-	72, // [72:88] is the sub-list for method output_type
-	56, // [56:72] is the sub-list for method input_type
-	56, // [56:56] is the sub-list for extension type_name
-	56, // [56:56] is the sub-list for extension extendee
-	0,  // [0:56] is the sub-list for field type_name
+	49, // 27: dev.v1.ClaimWorkItemResponse.expires_at:type_name -> google.protobuf.Timestamp
+	50, // 28: dev.v1.RenewClaimRequest.options:type_name -> dev.v1.WriteOptions
+	49, // 29: dev.v1.RenewClaimResponse.expires_at:type_name -> google.protobuf.Timestamp
+	50, // 30: dev.v1.ReleaseClaimRequest.options:type_name -> dev.v1.WriteOptions
+	49, // 31: dev.v1.AgentRun.started_at:type_name -> google.protobuf.Timestamp
+	49, // 32: dev.v1.AgentRun.finished_at:type_name -> google.protobuf.Timestamp
+	50, // 33: dev.v1.StartAgentRunRequest.options:type_name -> dev.v1.WriteOptions
+	23, // 34: dev.v1.StartAgentRunResponse.agent_run:type_name -> dev.v1.AgentRun
+	50, // 35: dev.v1.FinishAgentRunRequest.options:type_name -> dev.v1.WriteOptions
+	23, // 36: dev.v1.FinishAgentRunResponse.agent_run:type_name -> dev.v1.AgentRun
+	23, // 37: dev.v1.ListAgentRunsResponse.agent_runs:type_name -> dev.v1.AgentRun
+	0,  // 38: dev.v1.ListWorkItemsRequest.type:type_name -> dev.v1.WorkItemType
+	1,  // 39: dev.v1.ListWorkItemsRequest.statuses:type_name -> dev.v1.WorkItemStatus
+	51, // 40: dev.v1.ListWorkItemsRequest.page:type_name -> dev.v1.PageRequest
+	6,  // 41: dev.v1.ListWorkItemsResponse.work_items:type_name -> dev.v1.WorkItem
+	52, // 42: dev.v1.ListWorkItemsResponse.page:type_name -> dev.v1.PageResponse
+	51, // 43: dev.v1.SearchWorkItemsRequest.page:type_name -> dev.v1.PageRequest
+	6,  // 44: dev.v1.SearchWorkItemsResponse.work_items:type_name -> dev.v1.WorkItem
+	52, // 45: dev.v1.SearchWorkItemsResponse.page:type_name -> dev.v1.PageResponse
+	49, // 46: dev.v1.Comment.created_at:type_name -> google.protobuf.Timestamp
+	49, // 47: dev.v1.Comment.edited_at:type_name -> google.protobuf.Timestamp
+	50, // 48: dev.v1.AddCommentRequest.options:type_name -> dev.v1.WriteOptions
+	34, // 49: dev.v1.AddCommentResponse.comment:type_name -> dev.v1.Comment
+	34, // 50: dev.v1.ListCommentsResponse.comments:type_name -> dev.v1.Comment
+	5,  // 51: dev.v1.Link.type:type_name -> dev.v1.LinkType
+	49, // 52: dev.v1.Link.created_at:type_name -> google.protobuf.Timestamp
+	50, // 53: dev.v1.AddLinkRequest.options:type_name -> dev.v1.WriteOptions
+	5,  // 54: dev.v1.AddLinkRequest.type:type_name -> dev.v1.LinkType
+	39, // 55: dev.v1.AddLinkResponse.link:type_name -> dev.v1.Link
+	50, // 56: dev.v1.RemoveLinkRequest.options:type_name -> dev.v1.WriteOptions
+	5,  // 57: dev.v1.RemoveLinkRequest.type:type_name -> dev.v1.LinkType
+	39, // 58: dev.v1.ListLinksResponse.links:type_name -> dev.v1.Link
+	1,  // 59: dev.v1.WorkItemEvent.from_status:type_name -> dev.v1.WorkItemStatus
+	1,  // 60: dev.v1.WorkItemEvent.to_status:type_name -> dev.v1.WorkItemStatus
+	49, // 61: dev.v1.WorkItemEvent.occurred_at:type_name -> google.protobuf.Timestamp
+	46, // 62: dev.v1.ListWorkItemEventsResponse.events:type_name -> dev.v1.WorkItemEvent
+	7,  // 63: dev.v1.WorkItemService.CreateWorkItem:input_type -> dev.v1.CreateWorkItemRequest
+	9,  // 64: dev.v1.WorkItemService.GetWorkItem:input_type -> dev.v1.GetWorkItemRequest
+	11, // 65: dev.v1.WorkItemService.UpdateWorkItem:input_type -> dev.v1.UpdateWorkItemRequest
+	13, // 66: dev.v1.WorkItemService.TransitionWorkItem:input_type -> dev.v1.TransitionWorkItemRequest
+	15, // 67: dev.v1.WorkItemService.AssignWorkItem:input_type -> dev.v1.AssignWorkItemRequest
+	17, // 68: dev.v1.WorkItemService.ClaimWorkItem:input_type -> dev.v1.ClaimWorkItemRequest
+	19, // 69: dev.v1.WorkItemService.RenewClaim:input_type -> dev.v1.RenewClaimRequest
+	21, // 70: dev.v1.WorkItemService.ReleaseClaim:input_type -> dev.v1.ReleaseClaimRequest
+	24, // 71: dev.v1.WorkItemService.StartAgentRun:input_type -> dev.v1.StartAgentRunRequest
+	26, // 72: dev.v1.WorkItemService.FinishAgentRun:input_type -> dev.v1.FinishAgentRunRequest
+	28, // 73: dev.v1.WorkItemService.ListAgentRuns:input_type -> dev.v1.ListAgentRunsRequest
+	30, // 74: dev.v1.WorkItemService.ListWorkItems:input_type -> dev.v1.ListWorkItemsRequest
+	32, // 75: dev.v1.WorkItemService.SearchWorkItems:input_type -> dev.v1.SearchWorkItemsRequest
+	35, // 76: dev.v1.WorkItemService.AddComment:input_type -> dev.v1.AddCommentRequest
+	37, // 77: dev.v1.WorkItemService.ListComments:input_type -> dev.v1.ListCommentsRequest
+	40, // 78: dev.v1.WorkItemService.AddLink:input_type -> dev.v1.AddLinkRequest
+	42, // 79: dev.v1.WorkItemService.RemoveLink:input_type -> dev.v1.RemoveLinkRequest
+	44, // 80: dev.v1.WorkItemService.ListLinks:input_type -> dev.v1.ListLinksRequest
+	47, // 81: dev.v1.WorkItemService.ListWorkItemEvents:input_type -> dev.v1.ListWorkItemEventsRequest
+	8,  // 82: dev.v1.WorkItemService.CreateWorkItem:output_type -> dev.v1.CreateWorkItemResponse
+	10, // 83: dev.v1.WorkItemService.GetWorkItem:output_type -> dev.v1.GetWorkItemResponse
+	12, // 84: dev.v1.WorkItemService.UpdateWorkItem:output_type -> dev.v1.UpdateWorkItemResponse
+	14, // 85: dev.v1.WorkItemService.TransitionWorkItem:output_type -> dev.v1.TransitionWorkItemResponse
+	16, // 86: dev.v1.WorkItemService.AssignWorkItem:output_type -> dev.v1.AssignWorkItemResponse
+	18, // 87: dev.v1.WorkItemService.ClaimWorkItem:output_type -> dev.v1.ClaimWorkItemResponse
+	20, // 88: dev.v1.WorkItemService.RenewClaim:output_type -> dev.v1.RenewClaimResponse
+	22, // 89: dev.v1.WorkItemService.ReleaseClaim:output_type -> dev.v1.ReleaseClaimResponse
+	25, // 90: dev.v1.WorkItemService.StartAgentRun:output_type -> dev.v1.StartAgentRunResponse
+	27, // 91: dev.v1.WorkItemService.FinishAgentRun:output_type -> dev.v1.FinishAgentRunResponse
+	29, // 92: dev.v1.WorkItemService.ListAgentRuns:output_type -> dev.v1.ListAgentRunsResponse
+	31, // 93: dev.v1.WorkItemService.ListWorkItems:output_type -> dev.v1.ListWorkItemsResponse
+	33, // 94: dev.v1.WorkItemService.SearchWorkItems:output_type -> dev.v1.SearchWorkItemsResponse
+	36, // 95: dev.v1.WorkItemService.AddComment:output_type -> dev.v1.AddCommentResponse
+	38, // 96: dev.v1.WorkItemService.ListComments:output_type -> dev.v1.ListCommentsResponse
+	41, // 97: dev.v1.WorkItemService.AddLink:output_type -> dev.v1.AddLinkResponse
+	43, // 98: dev.v1.WorkItemService.RemoveLink:output_type -> dev.v1.RemoveLinkResponse
+	45, // 99: dev.v1.WorkItemService.ListLinks:output_type -> dev.v1.ListLinksResponse
+	48, // 100: dev.v1.WorkItemService.ListWorkItemEvents:output_type -> dev.v1.ListWorkItemEventsResponse
+	82, // [82:101] is the sub-list for method output_type
+	63, // [63:82] is the sub-list for method input_type
+	63, // [63:63] is the sub-list for extension type_name
+	63, // [63:63] is the sub-list for extension extendee
+	0,  // [0:63] is the sub-list for field type_name
 }
 
 func init() { file_dev_v1_workitem_proto_init() }
@@ -3528,7 +4024,7 @@ func file_dev_v1_workitem_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dev_v1_workitem_proto_rawDesc), len(file_dev_v1_workitem_proto_rawDesc)),
 			NumEnums:      6,
-			NumMessages:   36,
+			NumMessages:   43,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

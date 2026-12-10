@@ -65,8 +65,8 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	runID := newRunID()
-	fmt.Printf("agent run %s: item=%s key=%s status=%s\n", runID, item.Id, item.Key, item.Status)
+	localRunID := newRunID()
+	fmt.Printf("agent run %s: item=%s key=%s status=%s\n", localRunID, item.Id, item.Key, item.Status)
 
 	claim, err := workItems.ClaimWorkItem(authCtx, &devv1.ClaimWorkItemRequest{
 		Id: item.Id, LeaseSeconds: int32(*leaseSeconds),
@@ -76,8 +76,27 @@ func run() error {
 	}
 	current := claim.WorkItem
 	fmt.Printf("claimed lease=%s expires=%s\n", claim.LeaseToken, claim.ExpiresAt.AsTime().Format(time.RFC3339))
+	startedRun, err := workItems.StartAgentRun(authCtx, &devv1.StartAgentRunRequest{
+		Options:    &devv1.WriteOptions{IdempotencyKey: "agent-run:" + localRunID + ":start"},
+		Id:         current.Id,
+		LeaseToken: claim.LeaseToken,
+		Command:    *command,
+	})
+	if err != nil {
+		return fmt.Errorf("start run: %w", err)
+	}
+	runID := startedRun.AgentRun.Id
+	fmt.Printf("run ledger=%s\n", runID)
+
+	finished := false
 	released := false
 	defer func() {
+		if !finished {
+			_, _ = workItems.FinishAgentRun(authCtx, &devv1.FinishAgentRunRequest{
+				Options: &devv1.WriteOptions{IdempotencyKey: "agent-run:" + runID + ":finish-failed"},
+				Id:      runID, Status: "FAILED", ExitCode: 1, Summary: "runner aborted",
+			})
+		}
 		if !released {
 			_, _ = workItems.ReleaseClaim(authCtx, &devv1.ReleaseClaimRequest{
 				Id: current.Id, LeaseToken: claim.LeaseToken,
@@ -126,6 +145,16 @@ func run() error {
 	}
 
 	if runErr != nil {
+		exitCode := 1
+		var exitErr *exec.ExitError
+		if errors.As(runErr, &exitErr) {
+			exitCode = exitErr.ExitCode()
+		}
+		_, _ = workItems.FinishAgentRun(authCtx, &devv1.FinishAgentRunRequest{
+			Options: &devv1.WriteOptions{IdempotencyKey: "agent-run:" + runID + ":finish"},
+			Id:      runID, Status: "FAILED", ExitCode: int32(exitCode), Summary: firstLine(summary),
+		})
+		finished = true
 		_, _ = workItems.ReleaseClaim(authCtx, &devv1.ReleaseClaimRequest{
 			Id: current.Id, LeaseToken: claim.LeaseToken,
 		})
@@ -146,11 +175,18 @@ func run() error {
 			return err
 		}
 	}
+	if _, err := workItems.FinishAgentRun(authCtx, &devv1.FinishAgentRunRequest{
+		Options: &devv1.WriteOptions{IdempotencyKey: "agent-run:" + runID + ":finish"},
+		Id:      runID, Status: "SUCCEEDED", ExitCode: 0, Summary: firstLine(summary),
+	}); err != nil {
+		return fmt.Errorf("finish run: %w", err)
+	}
+	finished = true
 	_, _ = workItems.ReleaseClaim(authCtx, &devv1.ReleaseClaimRequest{
 		Id: current.Id, LeaseToken: claim.LeaseToken,
 	})
 	released = true
-	fmt.Printf("done: item=%s status=%s\n", current.Key, current.Status)
+	fmt.Printf("done: item=%s status=%s run=%s\n", current.Key, current.Status, runID)
 	return nil
 }
 

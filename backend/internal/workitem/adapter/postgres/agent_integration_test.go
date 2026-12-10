@@ -65,6 +65,19 @@ func TestAgentClaimAndTransitionBoundary(t *testing.T) {
 		t.Fatalf("claim event actor = %s/%s", actorType, actorIssuer)
 	}
 
+	run, err := f.service.StartAgentRun(context.Background(), agent, assigned.ID, claim.LeaseToken.String(), "echo ok")
+	if err != nil {
+		t.Fatalf("start run: %v", err)
+	}
+	finishedRun, err := f.service.FinishAgentRun(context.Background(), agent, run.ID, workitemdomain.AgentRunSucceeded, 0, "ok")
+	if err != nil || finishedRun.Status != workitemdomain.AgentRunSucceeded {
+		t.Fatalf("finish run=%+v err=%v", finishedRun, err)
+	}
+	runs, err := f.service.ListAgentRuns(context.Background(), agent, assigned.ID)
+	if err != nil || len(runs) != 1 || runs[0].ID != run.ID {
+		t.Fatalf("list runs=%+v err=%v", runs, err)
+	}
+
 	renewed, err := f.service.RenewClaim(context.Background(), agent, assigned.ID, claim.LeaseToken, 120)
 	if err != nil {
 		t.Fatalf("renew: %v", err)

@@ -44,11 +44,23 @@ type EventEntry = {
   to_status?: string;
 };
 
+type AgentRun = {
+  id: string;
+  status: string;
+  command: string;
+  agent_subject: string;
+  started_at: string;
+  finished_at?: string;
+  exit_code?: number;
+  summary?: string;
+};
+
 type Detail = {
   item: WorkItem;
   comments: Comment[];
   links: { outgoing: LinkEntry[]; incoming: LinkEntry[] };
   events: EventEntry[];
+  agent_runs: AgentRun[];
 };
 
 async function loadDetail(key: string): Promise<{ data?: Detail; error?: string }> {
@@ -94,7 +106,7 @@ export default async function WorkItemDetailPage({
     );
   }
 
-  const { item, comments, links, events } = data;
+  const { item, comments, links, events, agent_runs } = data;
 
   return (
     <main>
