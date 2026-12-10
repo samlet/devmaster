@@ -25,8 +25,14 @@ export async function POST(request: Request, context: { params: Promise<{ key: s
   const title = String(form.get("title") ?? "").trim();
   const description = String(form.get("description_md") ?? "");
   const priority = String(form.get("priority") ?? "").trim();
-  const assignee = String(form.get("assignee_id") ?? "");
-  const assigneeIssuer = String(form.get("assignee_issuer") ?? "").trim();
+  let assignee = String(form.get("assignee_id") ?? "");
+  let assigneeIssuer = String(form.get("assignee_issuer") ?? "").trim();
+  const member = String(form.get("assignee_member") ?? "");
+  if (member.includes("|")) {
+    const [issuer, subject] = member.split("|", 2);
+    assigneeIssuer = issuer;
+    assignee = subject;
+  }
 
   const session = await readSession();
   if (!session) {

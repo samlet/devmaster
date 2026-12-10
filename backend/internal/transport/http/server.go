@@ -213,6 +213,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("/metrics", s.metrics.Handler())
 	mux.HandleFunc("POST /api/auth/context", s.handleAuthContext)
 	mux.HandleFunc("/api/products", s.handleProducts)
+	mux.HandleFunc("GET /api/members", s.handleMembers)
 	mux.HandleFunc("/api/work-items", s.handleWorkItems)
 	mux.HandleFunc("POST /api/work-items", s.handleCreateWorkItem)
 	mux.HandleFunc("GET /api/work-items/{key}", s.handleWorkItemDetail)
@@ -706,6 +707,36 @@ type workItemView struct {
 	// NextStatuses 是当前状态下允许流转到的目标，前端据此渲染按钮。
 	// 由领域状态机给出，不在前端硬编码——否则状态机一改前端就骗人。
 	NextStatuses []string `json:"next_statuses"`
+}
+
+func (s *Server) handleMembers(w http.ResponseWriter, r *http.Request) {
+	if s.tenants == nil {
+		http.Error(w, "tenant resolver is not configured", http.StatusServiceUnavailable)
+		return
+	}
+	organizationID, err := s.organizationFrom(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	members, err := s.tenants.ListMembers(r.Context(), organizationID)
+	if err != nil {
+		s.logger.Error("list organization members failed", slog.String("error", err.Error()))
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	out := make([]map[string]any, 0, len(members))
+	for _, member := range members {
+		out = append(out, map[string]any{
+			"issuer":         member.Issuer,
+			"subject":        member.Subject,
+			"principal_type": member.PrincipalType,
+			"roles":          member.Roles,
+			"status":         member.Status,
+		})
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"members": out})
 }
 
 func (s *Server) handleWorkItems(w http.ResponseWriter, r *http.Request) {

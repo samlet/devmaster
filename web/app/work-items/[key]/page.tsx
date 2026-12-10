@@ -1,4 +1,5 @@
 import { backendGet } from "@/lib/bff";
+import { listMembers, memberLabel, memberValue } from "@/lib/members";
 import Link from "next/link";
 
 import { Nav } from "../../nav";
@@ -75,6 +76,7 @@ export default async function WorkItemDetailPage({
   const { key } = await params;
   const query = await searchParams;
   const { data, error } = await loadDetail(key);
+  const members = await listMembers();
   const returnTo = `/work-items/${encodeURIComponent(key)}`;
 
   if (error || !data) {
@@ -157,6 +159,14 @@ export default async function WorkItemDetailPage({
             <option value="1">P1</option>
             <option value="2">P2</option>
             <option value="3">P3</option>
+          </select>
+          <select name="assignee_member" defaultValue="">
+            <option value="">手动输入 / 不变</option>
+            {members.map((member) => (
+              <option key={memberValue(member)} value={memberValue(member)}>
+                {memberLabel(member)}
+              </option>
+            ))}
           </select>
           <input name="assignee_id" defaultValue={item.assignee_id} placeholder="经办人" size={12} />
           <input name="assignee_issuer" defaultValue={item.assignee_issuer} placeholder="issuer（agent 必填）" size={24} />

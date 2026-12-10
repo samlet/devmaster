@@ -57,7 +57,7 @@ type ExportResult struct {
 func (s *Store) ListMembers(ctx context.Context, organizationID uuid.UUID) ([]Member, error) {
 	rows, err := s.db.SQL.QueryContext(ctx, `
 		SELECT organization_id, issuer, subject, coalesce(anchor_id, ''),
-		       array_to_json(roles)::text, status
+		       principal_type, array_to_json(roles)::text, status
 		  FROM organization_members
 		 WHERE organization_id = $1
 		 ORDER BY issuer, subject`, organizationID)
@@ -73,7 +73,7 @@ func (s *Store) ListMembers(ctx context.Context, organizationID uuid.UUID) ([]Me
 			rolesRaw string
 		)
 		if err := rows.Scan(&member.OrganizationID, &member.Issuer, &member.Subject,
-			&member.AnchorID, &rolesRaw, &member.Status); err != nil {
+			&member.AnchorID, &member.PrincipalType, &rolesRaw, &member.Status); err != nil {
 			return nil, fmt.Errorf("scan organization member: %w", err)
 		}
 		if err := json.Unmarshal([]byte(rolesRaw), &member.Roles); err != nil {
