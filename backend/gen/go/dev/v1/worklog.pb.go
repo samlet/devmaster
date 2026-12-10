@@ -87,6 +87,7 @@ type WorkLog struct {
 	Source         WorkLogSource          `protobuf:"varint,12,opt,name=source,proto3,enum=dev.v1.WorkLogSource" json:"source,omitempty"`
 	ReversalOf     string                 `protobuf:"bytes,13,opt,name=reversal_of,json=reversalOf,proto3" json:"reversal_of,omitempty"`
 	CreatedAt      *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	AgentRunId     string                 `protobuf:"bytes,15,opt,name=agent_run_id,json=agentRunId,proto3" json:"agent_run_id,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -219,6 +220,13 @@ func (x *WorkLog) GetCreatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *WorkLog) GetAgentRunId() string {
+	if x != nil {
+		return x.AgentRunId
+	}
+	return ""
+}
+
 type LogWorkRequest struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	Options    *WriteOptions          `protobuf:"bytes,1,opt,name=options,proto3" json:"options,omitempty"`
@@ -232,6 +240,7 @@ type LogWorkRequest struct {
 	WbsCode       string        `protobuf:"bytes,8,opt,name=wbs_code,json=wbsCode,proto3" json:"wbs_code,omitempty"`
 	GradeCode     string        `protobuf:"bytes,9,opt,name=grade_code,json=gradeCode,proto3" json:"grade_code,omitempty"`
 	Source        WorkLogSource `protobuf:"varint,10,opt,name=source,proto3,enum=dev.v1.WorkLogSource" json:"source,omitempty"`
+	AgentRunId    string        `protobuf:"bytes,11,opt,name=agent_run_id,json=agentRunId,proto3" json:"agent_run_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -334,6 +343,13 @@ func (x *LogWorkRequest) GetSource() WorkLogSource {
 		return x.Source
 	}
 	return WorkLogSource_WORK_LOG_SOURCE_UNSPECIFIED
+}
+
+func (x *LogWorkRequest) GetAgentRunId() string {
+	if x != nil {
+		return x.AgentRunId
+	}
+	return ""
 }
 
 type LogWorkResponse struct {
@@ -817,7 +833,7 @@ var File_dev_v1_worklog_proto protoreflect.FileDescriptor
 
 const file_dev_v1_worklog_proto_rawDesc = "" +
 	"\n" +
-	"\x14dev/v1/worklog.proto\x12\x06dev.v1\x1a\x13dev/v1/common.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd8\x03\n" +
+	"\x14dev/v1/worklog.proto\x12\x06dev.v1\x1a\x13dev/v1/common.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xfa\x03\n" +
 	"\aWorkLog\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12'\n" +
 	"\x0forganization_id\x18\x02 \x01(\tR\x0eorganizationId\x12 \n" +
@@ -837,7 +853,9 @@ const file_dev_v1_worklog_proto_rawDesc = "" +
 	"\vreversal_of\x18\r \x01(\tR\n" +
 	"reversalOf\x129\n" +
 	"\n" +
-	"created_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\xdd\x02\n" +
+	"created_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12 \n" +
+	"\fagent_run_id\x18\x0f \x01(\tR\n" +
+	"agentRunId\"\xff\x02\n" +
 	"\x0eLogWorkRequest\x12.\n" +
 	"\aoptions\x18\x01 \x01(\v2\x14.dev.v1.WriteOptionsR\aoptions\x12 \n" +
 	"\fwork_item_id\x18\x02 \x01(\tR\n" +
@@ -851,7 +869,9 @@ const file_dev_v1_worklog_proto_rawDesc = "" +
 	"\n" +
 	"grade_code\x18\t \x01(\tR\tgradeCode\x12-\n" +
 	"\x06source\x18\n" +
-	" \x01(\x0e2\x15.dev.v1.WorkLogSourceR\x06source\"=\n" +
+	" \x01(\x0e2\x15.dev.v1.WorkLogSourceR\x06source\x12 \n" +
+	"\fagent_run_id\x18\v \x01(\tR\n" +
+	"agentRunId\"=\n" +
 	"\x0fLogWorkResponse\x12*\n" +
 	"\bwork_log\x18\x01 \x01(\v2\x0f.dev.v1.WorkLogR\aworkLog\"#\n" +
 	"\x11GetWorkLogRequest\x12\x0e\n" +

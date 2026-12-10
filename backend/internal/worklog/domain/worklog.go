@@ -31,6 +31,7 @@ type WorkLog struct {
 	AuthorID     string
 	AuthorType   string
 	AuthorIssuer string
+	AgentRunID   *uuid.UUID
 	Minutes      int
 	WorkDate     time.Time
 	Note         *string
@@ -49,6 +50,7 @@ type NewWorkLogInput struct {
 	AuthorID     string
 	AuthorType   string
 	AuthorIssuer string
+	AgentRunID   *uuid.UUID
 	Minutes      int
 	WorkDate     time.Time
 	Note         *string
@@ -86,6 +88,7 @@ func NewWorkLog(input NewWorkLogInput) (WorkLog, error) {
 		AuthorID:       strings.TrimSpace(input.AuthorID),
 		AuthorType:     input.AuthorType,
 		AuthorIssuer:   input.AuthorIssuer,
+		AgentRunID:     input.AgentRunID,
 		Minutes:        input.Minutes,
 		WorkDate:       workDate,
 		Note:           trimPtr(input.Note),

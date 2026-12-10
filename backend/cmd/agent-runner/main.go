@@ -11,6 +11,7 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"flag"
@@ -39,6 +40,8 @@ func run() error {
 	itemID := flag.String("item", "", "specific work item UUID (default: first assigned TODO/OPEN)")
 	leaseSeconds := flag.Int("lease", 120, "claim lease seconds")
 	renewEvery := flag.Duration("renew", 30*time.Second, "heartbeat interval")
+	runKeyFlag := flag.String("run-key", "", "stable idempotency key; default hash(item, command)")
+	newRun := flag.Bool("new-run", false, "force a new run even for the same item/command")
 	timeout := flag.Duration("timeout", 5*time.Minute, "command timeout")
 	noLogWork := flag.Bool("no-worklog", false, "do not record work log")
 	flag.Parse()
@@ -65,8 +68,15 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	localRunID := newRunID()
-	fmt.Printf("agent run %s: item=%s key=%s status=%s\n", localRunID, item.Id, item.Key, item.Status)
+	runKey := strings.TrimSpace(*runKeyFlag)
+	if runKey == "" {
+		sum := sha256.Sum256([]byte(item.Id + "\x00" + *command))
+		runKey = "agent-run:" + hex.EncodeToString(sum[:8])
+	}
+	if *newRun {
+		runKey += ":" + newRunID()
+	}
+	fmt.Printf("agent run key=%s: item=%s key=%s status=%s\n", runKey, item.Id, item.Key, item.Status)
 
 	claim, err := workItems.ClaimWorkItem(authCtx, &devv1.ClaimWorkItemRequest{
 		Id: item.Id, LeaseSeconds: int32(*leaseSeconds),
@@ -77,7 +87,7 @@ func run() error {
 	current := claim.WorkItem
 	fmt.Printf("claimed lease=%s expires=%s\n", claim.LeaseToken, claim.ExpiresAt.AsTime().Format(time.RFC3339))
 	startedRun, err := workItems.StartAgentRun(authCtx, &devv1.StartAgentRunRequest{
-		Options:    &devv1.WriteOptions{IdempotencyKey: "agent-run:" + localRunID + ":start"},
+		Options:    &devv1.WriteOptions{IdempotencyKey: runKey},
 		Id:         current.Id,
 		LeaseToken: claim.LeaseToken,
 		Command:    *command,
@@ -124,6 +134,7 @@ func run() error {
 		Options:    &devv1.WriteOptions{IdempotencyKey: "agent-run:" + runID + ":comment"},
 		WorkItemId: current.Id,
 		BodyMd:     comment,
+		AgentRunId: runID,
 	}); err != nil {
 		return fmt.Errorf("comment: %w", err)
 	}
@@ -135,6 +146,7 @@ func run() error {
 		_, err := workLogs.LogWork(authCtx, &devv1.LogWorkRequest{
 			Options:    &devv1.WriteOptions{IdempotencyKey: "agent-run:" + runID + ":worklog"},
 			WorkItemId: current.Id,
+			AgentRunId: runID,
 			Minutes:    minutes,
 			WorkDate:   time.Now().UTC().Format("2006-01-02"),
 			Note:       fmt.Sprintf("[agent-run:%s] %s", runID, firstLine(summary)),

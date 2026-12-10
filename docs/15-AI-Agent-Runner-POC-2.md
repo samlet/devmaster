@@ -52,10 +52,13 @@ go run ./cmd/agent-runner \
 | `-lease` | 120 | claim 租约秒 |
 | `-renew` | 30s | 心跳间隔 |
 | `-timeout` | 5m | 命令超时 |
+| `-run-key` | hash(item, command) | 幂等键；同 key 重入返回同一 run |
+| `-new-run` | false | 同一 item/command 强制开新 run |
 | `-no-worklog` | false | 不记工时 |
 
-runner 用 `[agent-run:<id>]` 前缀写评论/工时备注；`agent_runs` 台账记录
-`status/command/exit_code/summary/started_at/finished_at`，工作项详情页会列出运行历史。
+`agent_runs` 台账记录 `status/run_key/command/exit_code/summary/started_at/finished_at`；
+评论/工时通过 `agent_run_id` 同组织外键关联到 run，同时保留 `[agent-run:<id>]` 文本便于人读。
+工作项详情页会列出运行历史。
 
 ## 3. 本地实测
 
@@ -80,12 +83,15 @@ done: item=AGENT-2 status=IN_REVIEW
 - [x] 成功后评论、进入 `IN_REVIEW`、释放 claim。
 - [x] 失败时评论 + 释放 claim + 非零退出。
 - [x] 事件审计 actor_type=AGENT。
-- [ ] 生产把 `sh -c` 换成沙箱化工具；runner 不持有生产凭据。
-- [ ] 长任务断点续跑/幂等：同一 run 重试不重复副作用（需要 run 表/工具幂等）。
+- [ ] 生产把 `sh -c` 换成沙箱化工具；runner 目前只拿 devmaster token，不持有生产凭据。
+- [ ] 长任务断点续跑：目前只做了 run_key 幂等与台账，命令本身仍是重启执行；
+  真正的断点续跑需要工具级 checkpoint。
 - [x] `agent_runs` 台账 + Web 运行历史。
+- [x] 评论/工时通过 `agent_run_id` 同组织外键关联 run。
+- [x] 稳定 run_key 重入：同 key 已完成时拒绝重跑，不产生第二条 run。
 
 ## 5. 边界
 
 - runner 是参考实现，不是 devmaster 核心；不应把 shell 执行放进 server。
 - 生产 agent 应在独立进程/沙箱运行，只拿 devmaster API token 和任务所需的最小工具权限。
-- `agent_runs` 已建；评论/工时仍用 `[agent-run:<id>]` 文本关联，后续可加外键列做严格 join。
+- `agent_runs` 已建；评论/工时已有 `agent_run_id` 外键。

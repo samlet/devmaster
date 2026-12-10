@@ -28,6 +28,7 @@ message WorkLog {
   WorkLogSource source = 12;
   string reversal_of = 13;
   google.protobuf.Timestamp created_at = 14;
+  string agent_run_id = 15;
 }
 
 message LogWorkRequest {
@@ -42,6 +43,7 @@ message LogWorkRequest {
   string wbs_code = 8;
   string grade_code = 9;
   WorkLogSource source = 10;
+  string agent_run_id = 11;
 }
 
 message LogWorkResponse {

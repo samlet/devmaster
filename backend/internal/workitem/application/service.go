@@ -52,7 +52,7 @@ type Repository interface {
 	ListLinks(ctx context.Context, organizationID, workItemID uuid.UUID) ([]domain.Link, error)
 	ListEvents(ctx context.Context, organizationID, workItemID uuid.UUID) ([]EventRecord, error)
 	Claim(ctx context.Context, organizationID, workItemID uuid.UUID, agentIssuer, agentSubject string, leaseSeconds int) (domain.Claim, error)
-	StartAgentRun(ctx context.Context, organizationID, workItemID uuid.UUID, agentIssuer, agentSubject, leaseToken, command string) (domain.AgentRun, error)
+	StartAgentRun(ctx context.Context, organizationID, workItemID uuid.UUID, agentIssuer, agentSubject, leaseToken, runKey, command string) (domain.AgentRun, error)
 	FinishAgentRun(ctx context.Context, organizationID, runID uuid.UUID, agentIssuer, agentSubject string, status domain.AgentRunStatus, exitCode int, summary string) (domain.AgentRun, error)
 	ListAgentRuns(ctx context.Context, organizationID, workItemID uuid.UUID) ([]domain.AgentRun, error)
 	RenewClaim(ctx context.Context, organizationID, workItemID uuid.UUID, agentIssuer, agentSubject string, token uuid.UUID, leaseSeconds int) (domain.Claim, error)
@@ -432,12 +432,17 @@ func (s *Service) Assign(ctx context.Context, actor Actor, cmd AssignCommand) (d
 }
 
 func (s *Service) AddComment(ctx context.Context, actor Actor, workItemID uuid.UUID, body string) (domain.Comment, error) {
+	return s.AddAgentComment(ctx, actor, workItemID, body, nil)
+}
+
+func (s *Service) AddAgentComment(ctx context.Context, actor Actor, workItemID uuid.UUID, body string, runID *uuid.UUID) (domain.Comment, error) {
 	comment, err := domain.NewComment(domain.NewCommentInput{
 		OrganizationID: actor.OrganizationID,
 		WorkItemID:     workItemID,
 		AuthorID:       actor.Subject,
 		AuthorType:     actor.Type,
 		AuthorIssuer:   actor.Issuer,
+		AgentRunID:     runID,
 		BodyMD:         body,
 	})
 	if err != nil {
@@ -574,14 +579,21 @@ func (s *Service) ReleaseClaim(ctx context.Context, actor Actor, workItemID uuid
 }
 
 // StartAgentRun 在有效 claim 下开一次运行台账。
-func (s *Service) StartAgentRun(ctx context.Context, actor Actor, workItemID uuid.UUID, leaseToken, command string) (domain.AgentRun, error) {
+func (s *Service) StartAgentRun(ctx context.Context, actor Actor, workItemID uuid.UUID, leaseToken, runKey, command string) (domain.AgentRun, error) {
 	if actor.Type != "AGENT" || actor.Issuer == "" {
 		return domain.AgentRun{}, apperr.FailedPrecondition("actor", "only an agent can start a run")
 	}
-	if uuid.Validate(leaseToken) != nil || strings.TrimSpace(command) == "" {
-		return domain.AgentRun{}, apperr.Invalid("run", "lease_token and command are required")
+	if uuid.Validate(leaseToken) != nil || strings.TrimSpace(runKey) == "" || strings.TrimSpace(command) == "" {
+		return domain.AgentRun{}, apperr.Invalid("run", "lease_token, run_key and command are required")
 	}
-	return s.repo.StartAgentRun(ctx, actor.OrganizationID, workItemID, actor.Issuer, actor.Subject, leaseToken, command)
+	run, err := s.repo.StartAgentRun(ctx, actor.OrganizationID, workItemID, actor.Issuer, actor.Subject, leaseToken, runKey, command)
+	if err != nil {
+		return domain.AgentRun{}, err
+	}
+	if run.Status != domain.AgentRunRunning {
+		return domain.AgentRun{}, apperr.FailedPrecondition("run", "run is already finished; use a new run key")
+	}
+	return run, nil
 }
 
 func (s *Service) FinishAgentRun(ctx context.Context, actor Actor, runID uuid.UUID, status domain.AgentRunStatus, exitCode int, summary string) (domain.AgentRun, error) {

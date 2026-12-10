@@ -16,6 +16,7 @@ type Comment struct {
 	AuthorID       string
 	AuthorType     string
 	AuthorIssuer   string
+	AgentRunID     *uuid.UUID
 	BodyMD         string
 	CreatedAt      time.Time
 	EditedAt       *time.Time
@@ -27,6 +28,7 @@ type NewCommentInput struct {
 	AuthorID       string
 	AuthorType     string
 	AuthorIssuer   string
+	AgentRunID     *uuid.UUID
 	BodyMD         string
 }
 
@@ -51,6 +53,7 @@ func NewComment(input NewCommentInput) (Comment, error) {
 		AuthorID:       strings.TrimSpace(input.AuthorID),
 		AuthorType:     input.AuthorType,
 		AuthorIssuer:   input.AuthorIssuer,
+		AgentRunID:     input.AgentRunID,
 		BodyMD:         body,
 		CreatedAt:      time.Now().UTC(),
 	}, nil

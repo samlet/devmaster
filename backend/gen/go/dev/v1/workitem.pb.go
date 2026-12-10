@@ -2617,6 +2617,7 @@ type Comment struct {
 	BodyMd        string                 `protobuf:"bytes,4,opt,name=body_md,json=bodyMd,proto3" json:"body_md,omitempty"`
 	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	EditedAt      *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=edited_at,json=editedAt,proto3" json:"edited_at,omitempty"`
+	AgentRunId    string                 `protobuf:"bytes,7,opt,name=agent_run_id,json=agentRunId,proto3" json:"agent_run_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2693,11 +2694,19 @@ func (x *Comment) GetEditedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Comment) GetAgentRunId() string {
+	if x != nil {
+		return x.AgentRunId
+	}
+	return ""
+}
+
 type AddCommentRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Options       *WriteOptions          `protobuf:"bytes,1,opt,name=options,proto3" json:"options,omitempty"`
 	WorkItemId    string                 `protobuf:"bytes,2,opt,name=work_item_id,json=workItemId,proto3" json:"work_item_id,omitempty"`
 	BodyMd        string                 `protobuf:"bytes,3,opt,name=body_md,json=bodyMd,proto3" json:"body_md,omitempty"`
+	AgentRunId    string                 `protobuf:"bytes,4,opt,name=agent_run_id,json=agentRunId,proto3" json:"agent_run_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2749,6 +2758,13 @@ func (x *AddCommentRequest) GetWorkItemId() string {
 func (x *AddCommentRequest) GetBodyMd() string {
 	if x != nil {
 		return x.BodyMd
+	}
+	return ""
+}
+
+func (x *AddCommentRequest) GetAgentRunId() string {
+	if x != nil {
+		return x.AgentRunId
 	}
 	return ""
 }
@@ -3692,7 +3708,7 @@ const file_dev_v1_workitem_proto_rawDesc = "" +
 	"\x17SearchWorkItemsResponse\x12/\n" +
 	"\n" +
 	"work_items\x18\x01 \x03(\v2\x10.dev.v1.WorkItemR\tworkItems\x12(\n" +
-	"\x04page\x18\x02 \x01(\v2\x14.dev.v1.PageResponseR\x04page\"\xe5\x01\n" +
+	"\x04page\x18\x02 \x01(\v2\x14.dev.v1.PageResponseR\x04page\"\x87\x02\n" +
 	"\aComment\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12 \n" +
 	"\fwork_item_id\x18\x02 \x01(\tR\n" +
@@ -3701,12 +3717,16 @@ const file_dev_v1_workitem_proto_rawDesc = "" +
 	"\abody_md\x18\x04 \x01(\tR\x06bodyMd\x129\n" +
 	"\n" +
 	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x127\n" +
-	"\tedited_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\beditedAt\"~\n" +
+	"\tedited_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\beditedAt\x12 \n" +
+	"\fagent_run_id\x18\a \x01(\tR\n" +
+	"agentRunId\"\xa0\x01\n" +
 	"\x11AddCommentRequest\x12.\n" +
 	"\aoptions\x18\x01 \x01(\v2\x14.dev.v1.WriteOptionsR\aoptions\x12 \n" +
 	"\fwork_item_id\x18\x02 \x01(\tR\n" +
 	"workItemId\x12\x17\n" +
-	"\abody_md\x18\x03 \x01(\tR\x06bodyMd\"?\n" +
+	"\abody_md\x18\x03 \x01(\tR\x06bodyMd\x12 \n" +
+	"\fagent_run_id\x18\x04 \x01(\tR\n" +
+	"agentRunId\"?\n" +
 	"\x12AddCommentResponse\x12)\n" +
 	"\acomment\x18\x01 \x01(\v2\x0f.dev.v1.CommentR\acomment\"7\n" +
 	"\x13ListCommentsRequest\x12 \n" +

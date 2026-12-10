@@ -49,6 +49,7 @@ type Repository interface {
 }
 
 type LogCommand struct {
+	AgentRunID  *uuid.UUID
 	WorkItemID  *uuid.UUID
 	WorkItemKey string
 	Minutes     int
@@ -123,6 +124,7 @@ func (s *Service) Log(ctx context.Context, actor Actor, cmd LogCommand) (domain.
 		AuthorID:       actor.Subject,
 		AuthorType:     actor.Type,
 		AuthorIssuer:   actor.Issuer,
+		AgentRunID:     cmd.AgentRunID,
 		Minutes:        cmd.Minutes,
 		WorkDate:       cmd.WorkDate,
 		Note:           cmd.Note,

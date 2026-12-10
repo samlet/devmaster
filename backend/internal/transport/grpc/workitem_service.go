@@ -604,11 +604,19 @@ func (s *WorkItemService) AddComment(ctx context.Context, req *devv1.AddCommentR
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, "work_item_id must be a valid UUID")
 	}
+	var agentRunID *uuid.UUID
+	if raw := strings.TrimSpace(req.GetAgentRunId()); raw != "" {
+		parsed, parseErr := uuid.Parse(raw)
+		if parseErr != nil {
+			return nil, status.Error(codes.InvalidArgument, "agent_run_id must be a valid UUID")
+		}
+		agentRunID = &parsed
+	}
 
 	return idempotency.Do(ctx, s.db, actor.OrganizationID, "workitem.comment", key, req,
 		func() *devv1.AddCommentResponse { return &devv1.AddCommentResponse{} },
 		func(ctx context.Context) (*devv1.AddCommentResponse, error) {
-			comment, err := s.service.AddComment(ctx, actor, workItemID, req.GetBodyMd())
+			comment, err := s.service.AddAgentComment(ctx, actor, workItemID, req.GetBodyMd(), agentRunID)
 			if err != nil {
 				return nil, appError(s.logger, err)
 			}
@@ -811,6 +819,9 @@ func commentToProto(comment workitemdomain.Comment) *devv1.Comment {
 	if comment.EditedAt != nil {
 		out.EditedAt = timestamppb.New(*comment.EditedAt)
 	}
+	if comment.AgentRunID != nil {
+		out.AgentRunId = comment.AgentRunID.String()
+	}
 	return out
 }
 
@@ -944,14 +955,15 @@ func (s *WorkItemService) StartAgentRun(ctx context.Context, req *devv1.StartAge
 	if err != nil {
 		return nil, err
 	}
-	if _, _, err := requireWriteOptions(req.GetOptions()); err != nil {
+	key, _, err := requireWriteOptions(req.GetOptions())
+	if err != nil {
 		return nil, err
 	}
 	id, err := uuid.Parse(strings.TrimSpace(req.GetId()))
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, "id must be a valid UUID")
 	}
-	run, err := s.service.StartAgentRun(ctx, actor, id, req.GetLeaseToken(), req.GetCommand())
+	run, err := s.service.StartAgentRun(ctx, actor, id, req.GetLeaseToken(), key, req.GetCommand())
 	if err != nil {
 		return nil, appError(s.logger, err)
 	}

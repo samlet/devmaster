@@ -458,10 +458,12 @@ func (r *Repository) AddComment(ctx context.Context, comment domain.Comment, eve
 	err := r.db.InOrgTx(ctx, comment.OrganizationID, func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `
 			INSERT INTO comments (
-				id, organization_id, work_item_id, author_id, author_type, author_issuer, body_md, created_at
-			) VALUES ($1,$2,$3,$4,coalesce(nullif($5,''),'HUMAN'),$6,$7,$8)`,
+				id, organization_id, work_item_id, author_id, author_type, author_issuer,
+				agent_run_id, body_md, created_at
+			) VALUES ($1,$2,$3,$4,coalesce(nullif($5,''),'HUMAN'),$6,$7,$8,$9)`,
 			comment.ID, comment.OrganizationID, comment.WorkItemID, comment.AuthorID,
-			comment.AuthorType, nullableString(comment.AuthorIssuer), comment.BodyMD, comment.CreatedAt)
+			comment.AuthorType, nullableString(comment.AuthorIssuer), comment.AgentRunID,
+			comment.BodyMD, comment.CreatedAt)
 		if err != nil {
 			var pgErr *pgconn.PgError
 			if errors.As(err, &pgErr) && pgErr.Code == foreignKeyViolation {
@@ -482,7 +484,8 @@ func (r *Repository) ListComments(ctx context.Context, organizationID, workItemI
 	err := r.db.InOrgTx(ctx, organizationID, func(tx *sql.Tx) error {
 		rows, err := tx.QueryContext(ctx, `
 			SELECT id, organization_id, work_item_id, author_id, author_type,
-			       coalesce(author_issuer, ''), body_md, created_at, edited_at
+			       coalesce(author_issuer, ''), coalesce(agent_run_id::text, ''),
+			       body_md, created_at, edited_at
 			  FROM comments
 			 WHERE organization_id = $1 AND work_item_id = $2
 			 ORDER BY created_at`, organizationID, workItemID)
@@ -492,9 +495,17 @@ func (r *Repository) ListComments(ctx context.Context, organizationID, workItemI
 		defer rows.Close()
 		for rows.Next() {
 			var item domain.Comment
+			var runID string
 			if err := rows.Scan(&item.ID, &item.OrganizationID, &item.WorkItemID, &item.AuthorID,
-				&item.AuthorType, &item.AuthorIssuer, &item.BodyMD, &item.CreatedAt, &item.EditedAt); err != nil {
+				&item.AuthorType, &item.AuthorIssuer, &runID, &item.BodyMD, &item.CreatedAt, &item.EditedAt); err != nil {
 				return fmt.Errorf("scan comment: %w", err)
+			}
+			if runID != "" {
+				parsed, parseErr := uuid.Parse(runID)
+				if parseErr != nil {
+					return fmt.Errorf("parse comment agent_run_id: %w", parseErr)
+				}
+				item.AgentRunID = &parsed
 			}
 			items = append(items, item)
 		}

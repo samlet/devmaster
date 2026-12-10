@@ -48,7 +48,7 @@ make saas-acceptance   # 需 platform/owner/runtime 环境变量
 
 结果（2026-12-09/10 本机）：
 
-- 迁移版本 `0016`；`tables=29 with_org=28 rls=21 forced=21`。
+- 迁移版本 `0017`；`tables=29 with_org=28 rls=21 forced=21`。
 - runtime 角色：非 superuser、NOBYPASSRLS、非 owner、无 public CREATE。
 - 真实 orchard token：`aud=devmaster-api`、`azp=devmaster-web`、`organization={saleshub-dev:{id}}`；`TestOrchardTokenResolvesTenant` 通过。
 - 双租户验收：开户幂等 → A=1/B=1/无 GUC=0 → 跨租户写被 RLS 拒 → 停用幂等 → 导出 200/二次 410 → 恢复。

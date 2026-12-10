@@ -311,12 +311,14 @@ message Comment {
   string body_md = 4;
   google.protobuf.Timestamp created_at = 5;
   google.protobuf.Timestamp edited_at = 6;
+  string agent_run_id = 7;
 }
 
 message AddCommentRequest {
   WriteOptions options = 1;
   string work_item_id = 2;
   string body_md = 3;
+  string agent_run_id = 4;
 }
 
 message AddCommentResponse {

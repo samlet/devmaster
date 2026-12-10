@@ -23,6 +23,7 @@ type AgentRun struct {
 	AgentIssuer    string
 	AgentSubject   string
 	Status         AgentRunStatus
+	RunKey         string
 	Command        string
 	ExitCode       *int
 	Summary        *string

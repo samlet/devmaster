@@ -72,6 +72,9 @@ func workLogToProto(log worklogdomain.WorkLog) *devv1.WorkLog {
 	if log.GradeCode != nil {
 		out.GradeCode = *log.GradeCode
 	}
+	if log.AgentRunID != nil {
+		out.AgentRunId = log.AgentRunID.String()
+	}
 	if log.ReversalOf != nil {
 		out.ReversalOf = log.ReversalOf.String()
 	}
@@ -103,10 +106,19 @@ func (s *WorkLogService) LogWork(ctx context.Context, req *devv1.LogWorkRequest)
 	if req.GetSource() == devv1.WorkLogSource_WORK_LOG_SOURCE_IMPORT {
 		source = worklogdomain.SourceImport
 	}
+	var agentRunID *uuid.UUID
+	if raw := strings.TrimSpace(req.GetAgentRunId()); raw != "" {
+		parsed, parseErr := uuid.Parse(raw)
+		if parseErr != nil {
+			return nil, status.Error(codes.InvalidArgument, "agent_run_id must be a valid UUID")
+		}
+		agentRunID = &parsed
+	}
 	return idempotency.Do(ctx, s.db, actor.OrganizationID, "worklog.log", key, req,
 		func() *devv1.LogWorkResponse { return &devv1.LogWorkResponse{} },
 		func(ctx context.Context) (*devv1.LogWorkResponse, error) {
 			log, err := s.service.Log(ctx, actor, worklogapp.LogCommand{
+				AgentRunID:  agentRunID,
 				WorkItemID:  workItemID,
 				WorkItemKey: req.GetWorkItemKey(),
 				Minutes:     int(req.GetMinutes()),
