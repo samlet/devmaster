@@ -201,6 +201,7 @@ adapter release 模板：`deploy/cloud-pivot/devmaster-shared-adapter-release.ex
 | [11 SaaS 共享租户与 RLS 改造方案](docs/11-SaaS共享租户与RLS改造方案.md) | 现状、目标模型、RLS 硬化、Keycloak Organizations、生命周期与分期 |
 | [12 SaaS 上线与回滚手册](docs/12-SaaS上线与回滚手册.md) | 生产启用顺序、环境变量、Keycloak、监控、备份与回滚红线 |
 | [13 SaaS 实施证据](docs/13-SaaS实施证据.md) | 提交序列、可复跑证据、剩余外部动作 |
+| [14 AI Agent 研发成员 POC-1](docs/14-AI-Agent研发成员POC-1.md) | agent 服务身份、AGENT_DEV 角色、claim、API 与验收清单 |
 
 原始需求：[docs/drafts/draft.md](docs/drafts/draft.md) ·
 参考：[docs/drafts/jira-like-system-draft.md](docs/drafts/jira-like-system-draft.md)
