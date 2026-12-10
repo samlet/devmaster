@@ -121,6 +121,7 @@ type AssignCommand struct {
 	WorkItemID      uuid.UUID
 	AssigneeID      *string
 	AssigneeIssuer  *string
+	AssigneeType    *string
 	ExpectedVersion int
 }
 
@@ -383,7 +384,8 @@ func (s *Service) Assign(ctx context.Context, actor Actor, cmd AssignCommand) (d
 	}
 	previous := item.AssigneeID
 	previousIssuer := item.AssigneeIssuer
-	if err := item.Assign(cmd.AssigneeID, cmd.AssigneeIssuer); err != nil {
+	previousType := item.AssigneeType
+	if err := item.Assign(cmd.AssigneeID, cmd.AssigneeIssuer, cmd.AssigneeType); err != nil {
 		return domain.WorkItem{}, err
 	}
 	event := EventRecord{
@@ -395,8 +397,10 @@ func (s *Service) Assign(ctx context.Context, actor Actor, cmd AssignCommand) (d
 		Payload: map[string]any{
 			"assignee_id":              derefString(item.AssigneeID),
 			"assignee_issuer":          derefString(item.AssigneeIssuer),
+			"assignee_type":            derefString(item.AssigneeType),
 			"previous_assignee_id":     derefString(previous),
 			"previous_assignee_issuer": derefString(previousIssuer),
+			"previous_assignee_type":   derefString(previousType),
 		},
 		OccurredAt: item.UpdatedAt,
 	}
@@ -412,8 +416,10 @@ func (s *Service) Assign(ctx context.Context, actor Actor, cmd AssignCommand) (d
 			"key":                      item.Key,
 			"assignee_id":              derefString(item.AssigneeID),
 			"assignee_issuer":          derefString(item.AssigneeIssuer),
+			"assignee_type":            derefString(item.AssigneeType),
 			"previous_assignee_id":     derefString(previous),
 			"previous_assignee_issuer": derefString(previousIssuer),
+			"previous_assignee_type":   derefString(previousType),
 		},
 	})
 	if err != nil {

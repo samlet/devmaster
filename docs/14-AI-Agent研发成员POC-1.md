@@ -6,12 +6,13 @@
 
 ## 0. 已落地清单
 
-- 迁移：`backend/migrations/0014_agent_actors.sql`，已应用到 `devmaster_dev` / `devmaster_test`。
+- 迁移：`0014_agent_actors.sql` + `0015_agent_assignee_type.sql`，已应用到 `devmaster_dev` / `devmaster_test`。
 - 身份：`organization_members.principal_type`；`auth.Principal.Type`；`AGENT_DEV` 角色。
 - 分配：`AssignWorkItemRequest.assignee_issuer`，gRPC 层用租户成员校验。
 - 领取：`ClaimWorkItem` / `RenewClaim` / `ReleaseClaim`，`work_item_claims` 租约表（RLS）。
 - 流转：agent 只能到 `IN_PROGRESS` / `IN_REVIEW`。
 - 审计：事件 / 评论 / 工时落 `actor_type` / `author_type` 与 issuer；claim/release 写事件。
+- `work_items.assignee_type` 落 `HUMAN|AGENT`，详情页显示 `[agent]` 徽标。
 - 测试：`TestAgentClaim`（claim/renew/expiry/transition 边界）；`make check`、`make web-check`、`tenancy-inventory` 通过。
 - 真实 agent 身份：orchard `devmaster-agent`（client_credentials + service account 加入 `saleshub-dev` Organization）已换到带 `organization` claim 的 token；`TestOrchardAgentTokenResolvesAgent` 验证 `Principal.Type=AGENT` 与 `AGENT_DEV`。
 - 客户端声明：`deploy/keycloak/orchard-devmaster-agent-client.json`。

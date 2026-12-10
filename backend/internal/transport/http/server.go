@@ -699,6 +699,7 @@ type workItemView struct {
 	Priority       string `json:"priority"`
 	AssigneeID     string `json:"assignee_id"`
 	AssigneeIssuer string `json:"assignee_issuer"`
+	AssigneeType   string `json:"assignee_type"`
 	ReporterID     string `json:"reporter_id"`
 	Version        int32  `json:"version"`
 	UpdatedAt      string `json:"updated_at"`
@@ -2192,6 +2193,7 @@ func (s *Server) handleUpdateWorkItem(w http.ResponseWriter, r *http.Request) {
 			assignee = &trimmed
 		}
 		var assigneeIssuer *string
+		var assigneeType *string
 		if payload.AssigneeIssuer != nil {
 			issuer := strings.TrimSpace(*payload.AssigneeIssuer)
 			if issuer == "" || assignee == nil {
@@ -2212,11 +2214,13 @@ func (s *Server) handleUpdateWorkItem(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			assigneeIssuer = &issuer
+			assigneeType = &member.PrincipalType
 		}
 		item, err = s.workItemsW.Assign(r.Context(), actorRef, workitemapplication.AssignCommand{
 			WorkItemID:      workItemID,
 			AssigneeID:      assignee,
 			AssigneeIssuer:  assigneeIssuer,
+			AssigneeType:    assigneeType,
 			ExpectedVersion: int(item.Version),
 		})
 		if err != nil {
@@ -2510,6 +2514,7 @@ func workItemToView(item workitemdomain.WorkItem) workItemView {
 		Priority:       priorityLabel(item.Priority),
 		AssigneeID:     stringOrEmpty(item.AssigneeID),
 		AssigneeIssuer: stringOrEmpty(item.AssigneeIssuer),
+		AssigneeType:   stringOrEmpty(item.AssigneeType),
 		ReporterID:     item.ReporterID,
 		Version:        int32(item.Version),
 		UpdatedAt:      item.UpdatedAt.Format(time.RFC3339),

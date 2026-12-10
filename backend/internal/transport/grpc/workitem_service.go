@@ -182,6 +182,9 @@ func workItemToProto(item workitemdomain.WorkItem) *devv1.WorkItem {
 	if item.AssigneeIssuer != nil {
 		out.AssigneeIssuer = *item.AssigneeIssuer
 	}
+	if item.AssigneeType != nil {
+		out.AssigneeType = *item.AssigneeType
+	}
 	if item.ParentID != nil {
 		out.ParentId = item.ParentID.String()
 	}
@@ -485,6 +488,7 @@ func (s *WorkItemService) AssignWorkItem(ctx context.Context, req *devv1.AssignW
 		assignee = stringPtr(*req.AssigneeId)
 	}
 	var assigneeIssuer *string
+	var assigneeType *string
 	if req.AssigneeIssuer != nil {
 		value := strings.TrimSpace(*req.AssigneeIssuer)
 		assigneeIssuer = &value
@@ -510,6 +514,7 @@ func (s *WorkItemService) AssignWorkItem(ctx context.Context, req *devv1.AssignW
 		if member.PrincipalType != "AGENT" && member.PrincipalType != "HUMAN" {
 			return nil, status.Error(codes.FailedPrecondition, "assignee has unsupported principal type")
 		}
+		assigneeType = &member.PrincipalType
 	}
 
 	return idempotency.Do(ctx, s.db, actor.OrganizationID, "workitem.assign", key, req,
@@ -519,6 +524,7 @@ func (s *WorkItemService) AssignWorkItem(ctx context.Context, req *devv1.AssignW
 				WorkItemID:      id,
 				AssigneeID:      assignee,
 				AssigneeIssuer:  assigneeIssuer,
+				AssigneeType:    assigneeType,
 				ExpectedVersion: int(expectedVersion),
 			})
 			if err != nil {

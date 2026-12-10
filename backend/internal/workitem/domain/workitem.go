@@ -33,6 +33,7 @@ type WorkItem struct {
 	ReporterID         string
 	AssigneeID         *string
 	AssigneeIssuer     *string
+	AssigneeType       *string
 	ParentID           *uuid.UUID
 	SprintID           *uuid.UUID
 	StoryPoints        *int16
@@ -156,6 +157,7 @@ func NewWorkItem(input NewWorkItemInput) (WorkItem, error) {
 		AffectsVersionID:   input.AffectsVersionID,
 		ReporterID:         strings.TrimSpace(input.ReporterID),
 		AssigneeID:         trimPtr(input.AssigneeID),
+		AssigneeType:       assigneeTypeOrDefault(input.AssigneeID, nil),
 		ParentID:           input.ParentID,
 		SprintID:           input.SprintID,
 		StoryPoints:        input.StoryPoints,
@@ -214,14 +216,16 @@ func (w *WorkItem) MarkMoved() {
 }
 
 // Assign 变更经办人。终态不允许再指派：那只会制造"已完成但有人在改"的错觉。
-func (w *WorkItem) Assign(assigneeID, assigneeIssuer *string) error {
+func (w *WorkItem) Assign(assigneeID, assigneeIssuer, assigneeType *string) error {
 	if w.Status.Terminal() {
 		return apperr.FailedPrecondition("assignee_id", "cannot assign a terminal work item")
 	}
 	w.AssigneeID = trimPtr(assigneeID)
 	w.AssigneeIssuer = trimPtr(assigneeIssuer)
+	w.AssigneeType = assigneeTypeOrDefault(w.AssigneeID, assigneeType)
 	if w.AssigneeID == nil {
 		w.AssigneeIssuer = nil
+		w.AssigneeType = nil
 	}
 	w.UpdatedAt = time.Now().UTC()
 	w.Version++
@@ -431,4 +435,15 @@ type Claim struct {
 	LeaseToken     uuid.UUID
 	ExpiresAt      time.Time
 	CreatedAt      time.Time
+}
+
+func assigneeTypeOrDefault(assigneeID, assigneeType *string) *string {
+	if trimPtr(assigneeID) == nil {
+		return nil
+	}
+	if trimmed := trimPtr(assigneeType); trimmed != nil {
+		return trimmed
+	}
+	human := "HUMAN"
+	return &human
 }

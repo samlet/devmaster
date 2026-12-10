@@ -15,6 +15,7 @@ type WorkItem = {
   priority: string;
   assignee_id: string;
   assignee_issuer: string;
+  assignee_type: string;
   reporter_id: string;
   version: number;
   updated_at: string;

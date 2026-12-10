@@ -1,4 +1,4 @@
-h1:TtYcVYqUJ70GugaOA8p5UK13tFKIYT9rfbL0jKj/hCs=
+h1:BW7GFuTPkndmN+huPbNLeZlY683sqMbzrpAXRVGbCYs=
 0001_init.sql h1:AFNC8pRGEI2e+BgLtNd0eqwTDMDpOejWWDK944VoQsY=
 0002_workitem.sql h1:vOaIo3iDnjtXUpwlNG+ETpsV4XS/nyYcdiLIvuTPUHU=
 0003_sprint_board.sql h1:2YkZXREia5sWh8/Vg2Ae3uZj6CPiWMvdgkUngCoW6jE=
@@ -13,3 +13,4 @@ h1:TtYcVYqUJ70GugaOA8p5UK13tFKIYT9rfbL0jKj/hCs=
 0012_schema_privileges.sql h1:9NeCs5flKYYhpG9iKbq08dx7o2zvujMGlhCVVe4EXFg=
 0013_platform_tenant.sql h1:/ZAuBSTIpOJ65Bq9VbRXEU7IdHZ9eYRZSn4ORhLQQCw=
 0014_agent_actors.sql h1:IWN2jAtTB6cgbVTJ6W86SP8KR/S0XUQSgJrKCco0EPk=
+0015_agent_assignee_type.sql h1:0uFwoFs5/vvS0j3CjjTrZFmQ+f5+0sBLKv99SlJAXAo=

@@ -26,6 +26,7 @@ type WorkItem = {
   priority: string;
   assignee_id: string;
   assignee_issuer: string;
+  assignee_type: string;
   reporter_id: string;
   version: number;
   updated_at: string;
@@ -124,7 +125,11 @@ export default async function WorkItemDetailPage({
         <dl className="detail-meta">
           <div>
             <dt>经办人</dt>
-            <dd>{item.assignee_id || "—"}{item.assignee_issuer ? ` @ ${item.assignee_issuer}` : ""}</dd>
+            <dd>
+              {item.assignee_id || "—"}
+              {item.assignee_type === "AGENT" ? <span className="muted"> [agent]</span> : null}
+              {item.assignee_issuer ? ` @ ${item.assignee_issuer}` : ""}
+            </dd>
           </div>
           <div>
             <dt>报告人</dt>

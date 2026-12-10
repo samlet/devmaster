@@ -24,7 +24,7 @@ func TestAgentClaimAndTransitionBoundary(t *testing.T) {
 	}
 	assigned, err := f.service.Assign(context.Background(), f.actor, workitemapplication.AssignCommand{
 		WorkItemID: item.ID, AssigneeID: stringPointer(agent.Subject),
-		AssigneeIssuer: stringPointer(issuer), ExpectedVersion: item.Version,
+		AssigneeIssuer: stringPointer(issuer), AssigneeType: stringPointer("AGENT"), ExpectedVersion: item.Version,
 	})
 	if err != nil {
 		t.Fatalf("assign agent: %v", err)
@@ -46,6 +46,9 @@ func TestAgentClaimAndTransitionBoundary(t *testing.T) {
 	}
 	if claimed.AssigneeIssuer == nil || *claimed.AssigneeIssuer != issuer {
 		t.Fatalf("assignee issuer not persisted: %+v", claimed.AssigneeIssuer)
+	}
+	if claimed.AssigneeType == nil || *claimed.AssigneeType != "AGENT" {
+		t.Fatalf("assignee type not persisted: %+v", claimed.AssigneeType)
 	}
 	var actorType, actorIssuer string
 	db := dbtest.DB(t)
@@ -79,7 +82,7 @@ func TestAgentClaimAndTransitionBoundary(t *testing.T) {
 	other.Subject = "agent-sub-2"
 	reassigned, err := f.service.Assign(context.Background(), f.actor, workitemapplication.AssignCommand{
 		WorkItemID: assigned.ID, AssigneeID: stringPointer(other.Subject),
-		AssigneeIssuer: stringPointer(issuer), ExpectedVersion: claimed.Version,
+		AssigneeIssuer: stringPointer(issuer), AssigneeType: stringPointer("AGENT"), ExpectedVersion: claimed.Version,
 	})
 	if err != nil {
 		t.Fatalf("reassign to other agent: %v", err)
@@ -91,7 +94,7 @@ func TestAgentClaimAndTransitionBoundary(t *testing.T) {
 	// 再指回 agent1，继续验状态边界。
 	back, err := f.service.Assign(context.Background(), f.actor, workitemapplication.AssignCommand{
 		WorkItemID: reassigned.ID, AssigneeID: stringPointer(agent.Subject),
-		AssigneeIssuer: stringPointer(issuer), ExpectedVersion: reassigned.Version,
+		AssigneeIssuer: stringPointer(issuer), AssigneeType: stringPointer("AGENT"), ExpectedVersion: reassigned.Version,
 	})
 	if err != nil {
 		t.Fatalf("reassign back: %v", err)
@@ -135,7 +138,7 @@ func TestAgentClaimExpiryTakeover(t *testing.T) {
 	}
 	assigned, err := f.service.Assign(context.Background(), f.actor, workitemapplication.AssignCommand{
 		WorkItemID: item.ID, AssigneeID: stringPointer(agent.Subject),
-		AssigneeIssuer: stringPointer(issuer), ExpectedVersion: item.Version,
+		AssigneeIssuer: stringPointer(issuer), AssigneeType: stringPointer("AGENT"), ExpectedVersion: item.Version,
 	})
 	if err != nil {
 		t.Fatalf("assign: %v", err)
