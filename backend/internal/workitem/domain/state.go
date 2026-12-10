@@ -13,6 +13,7 @@ import (
 // OIDC 主体带进来，领域层不解析 token。
 type TransitionContext struct {
 	Actor      string
+	ActorType  string
 	Roles      []string
 	ReporterID string
 	AssigneeID *string
@@ -94,6 +95,9 @@ func CanTransition(itemType Type, from, to Status, ctx TransitionContext) error 
 	}
 	if from.Terminal() {
 		return apperr.FailedPrecondition("status", fmt.Sprintf("%s is terminal", from))
+	}
+	if ctx.ActorType == "AGENT" && to != StatusInProgress && to != StatusInReview {
+		return apperr.FailedPrecondition("status", "agent can only move a work item to IN_PROGRESS or IN_REVIEW")
 	}
 	if to == StatusCancelled {
 		// 取消是管理动作：普通成员不能把别人的工作项从板上拿掉。

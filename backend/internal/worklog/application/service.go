@@ -17,6 +17,8 @@ import (
 
 type Actor struct {
 	Subject        string
+	Type           string
+	Issuer         string
 	OrganizationID uuid.UUID
 }
 
@@ -119,6 +121,8 @@ func (s *Service) Log(ctx context.Context, actor Actor, cmd LogCommand) (domain.
 		OrganizationID: actor.OrganizationID,
 		WorkItemID:     ref.ID,
 		AuthorID:       actor.Subject,
+		AuthorType:     actor.Type,
+		AuthorIssuer:   actor.Issuer,
 		Minutes:        cmd.Minutes,
 		WorkDate:       cmd.WorkDate,
 		Note:           cmd.Note,

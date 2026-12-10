@@ -32,6 +32,7 @@ type WorkItem struct {
 	AffectsVersionID   *uuid.UUID
 	ReporterID         string
 	AssigneeID         *string
+	AssigneeIssuer     *string
 	ParentID           *uuid.UUID
 	SprintID           *uuid.UUID
 	StoryPoints        *int16
@@ -70,6 +71,7 @@ type NewWorkItemInput struct {
 	AffectsVersionID   *uuid.UUID
 	ReporterID         string
 	AssigneeID         *string
+	AssigneeIssuer     *string
 	ParentID           *uuid.UUID
 	SprintID           *uuid.UUID
 	StoryPoints        *int16
@@ -212,11 +214,15 @@ func (w *WorkItem) MarkMoved() {
 }
 
 // Assign 变更经办人。终态不允许再指派：那只会制造"已完成但有人在改"的错觉。
-func (w *WorkItem) Assign(assigneeID *string) error {
+func (w *WorkItem) Assign(assigneeID, assigneeIssuer *string) error {
 	if w.Status.Terminal() {
 		return apperr.FailedPrecondition("assignee_id", "cannot assign a terminal work item")
 	}
 	w.AssigneeID = trimPtr(assigneeID)
+	w.AssigneeIssuer = trimPtr(assigneeIssuer)
+	if w.AssigneeID == nil {
+		w.AssigneeIssuer = nil
+	}
 	w.UpdatedAt = time.Now().UTC()
 	w.Version++
 	return nil
@@ -414,4 +420,15 @@ func samePtr(a, b *string) bool {
 		return false
 	}
 	return strings.TrimSpace(*a) == strings.TrimSpace(*b)
+}
+
+// Claim 是 agent 对一件工作项的租约。lease_token 由仓储生成。
+type Claim struct {
+	OrganizationID uuid.UUID
+	WorkItemID     uuid.UUID
+	AgentIssuer    string
+	AgentSubject   string
+	LeaseToken     uuid.UUID
+	ExpiresAt      time.Time
+	CreatedAt      time.Time
 }

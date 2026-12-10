@@ -37,7 +37,7 @@ KNOWN_RLS_EXCEPTIONS: dict[str, str] = {
 
 # 控制面/全局表：没有 tenant 维度是设计，不是漏。
 # 运行角色确实需要的 DELETE：目前只有移除工作项链接。
-ALLOWED_DELETE = {"work_item_links"}
+ALLOWED_DELETE = {"work_item_links", "work_item_claims"}
 
 GLOBAL_TABLES = {
     "organizations": "租户根（控制面）",

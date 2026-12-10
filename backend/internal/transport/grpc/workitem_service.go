@@ -15,6 +15,7 @@ import (
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/auth"
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/database"
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/idempotency"
+	"github.com/xiaofeiwu/devmaster/backend/internal/platform/tenant"
 	workitemapplication "github.com/xiaofeiwu/devmaster/backend/internal/workitem/application"
 	workitemdomain "github.com/xiaofeiwu/devmaster/backend/internal/workitem/domain"
 )
@@ -24,10 +25,22 @@ type WorkItemService struct {
 	service *workitemapplication.Service
 	db      *database.DB
 	logger  *slog.Logger
+	members MemberResolver
+}
+
+type MemberResolver interface {
+	ResolveMember(ctx context.Context, organizationID uuid.UUID, issuer, subject string) (tenant.Member, error)
 }
 
 func NewWorkItemService(service *workitemapplication.Service, db *database.DB, logger *slog.Logger) *WorkItemService {
 	return &WorkItemService{service: service, db: db, logger: logger}
+}
+
+// WithMemberResolver 让 AssignWorkItem 能校验 assignee 是本租户的有效成员。
+// 不注入时保留旧的“字符串 assignee”行为，避免本地/测试装配被迫依赖控制库。
+func (s *WorkItemService) WithMemberResolver(resolver MemberResolver) *WorkItemService {
+	s.members = resolver
+	return s
 }
 
 func workActorFrom(ctx context.Context) (workitemapplication.Actor, error) {
@@ -37,6 +50,8 @@ func workActorFrom(ctx context.Context) (workitemapplication.Actor, error) {
 	}
 	return workitemapplication.Actor{
 		Subject:        principal.Subject,
+		Type:           principal.Type,
+		Issuer:         principal.Issuer,
 		OrganizationID: principal.OrganizationID,
 		Roles:          principal.Roles,
 	}, nil
@@ -163,6 +178,9 @@ func workItemToProto(item workitemdomain.WorkItem) *devv1.WorkItem {
 	}
 	if item.AssigneeID != nil {
 		out.AssigneeId = *item.AssigneeID
+	}
+	if item.AssigneeIssuer != nil {
+		out.AssigneeIssuer = *item.AssigneeIssuer
 	}
 	if item.ParentID != nil {
 		out.ParentId = item.ParentID.String()
@@ -466,6 +484,33 @@ func (s *WorkItemService) AssignWorkItem(ctx context.Context, req *devv1.AssignW
 	if req.AssigneeId != nil {
 		assignee = stringPtr(*req.AssigneeId)
 	}
+	var assigneeIssuer *string
+	if req.AssigneeIssuer != nil {
+		value := strings.TrimSpace(*req.AssigneeIssuer)
+		assigneeIssuer = &value
+		if value == "" {
+			return nil, status.Error(codes.InvalidArgument, "assignee_issuer must not be empty")
+		}
+		if assignee == nil || strings.TrimSpace(*assignee) == "" {
+			return nil, status.Error(codes.InvalidArgument, "assignee_issuer requires assignee_id")
+		}
+		if s.members == nil {
+			return nil, status.Error(codes.FailedPrecondition, "assignee validation is not configured")
+		}
+		member, err := s.members.ResolveMember(ctx, actor.OrganizationID, value, strings.TrimSpace(*assignee))
+		if err != nil {
+			return nil, status.Error(codes.InvalidArgument, "assignee is not a member of this organization")
+		}
+		if member.Status != tenant.StatusActive {
+			return nil, status.Error(codes.FailedPrecondition, "assignee membership is not active")
+		}
+		if member.PrincipalType == "AGENT" && !hasRole(member.Roles, "AGENT_DEV") {
+			return nil, status.Error(codes.FailedPrecondition, "agent member must have AGENT_DEV role")
+		}
+		if member.PrincipalType != "AGENT" && member.PrincipalType != "HUMAN" {
+			return nil, status.Error(codes.FailedPrecondition, "assignee has unsupported principal type")
+		}
+	}
 
 	return idempotency.Do(ctx, s.db, actor.OrganizationID, "workitem.assign", key, req,
 		func() *devv1.AssignWorkItemResponse { return &devv1.AssignWorkItemResponse{} },
@@ -473,6 +518,7 @@ func (s *WorkItemService) AssignWorkItem(ctx context.Context, req *devv1.AssignW
 			item, err := s.service.Assign(ctx, actor, workitemapplication.AssignCommand{
 				WorkItemID:      id,
 				AssigneeID:      assignee,
+				AssigneeIssuer:  assigneeIssuer,
 				ExpectedVersion: int(expectedVersion),
 			})
 			if err != nil {
@@ -490,6 +536,14 @@ func (s *WorkItemService) ListWorkItems(ctx context.Context, req *devv1.ListWork
 	filter, err := listFilterFromProto(req)
 	if err != nil {
 		return nil, err
+	}
+	if req.GetOnlyMine() {
+		assignee := actor.Subject
+		filter.AssigneeID = &assignee
+		if actor.Issuer != "" {
+			issuer := actor.Issuer
+			filter.AssigneeIssuer = &issuer
+		}
 	}
 	items, total, err := s.service.List(ctx, actor, filter)
 	if err != nil {
@@ -720,6 +774,9 @@ func listFilterFromProto(req *devv1.ListWorkItemsRequest) (workitemapplication.L
 	if raw := strings.TrimSpace(req.GetAssigneeId()); raw != "" {
 		filter.AssigneeID = &raw
 	}
+	if raw := strings.TrimSpace(req.GetAssigneeIssuer()); raw != "" {
+		filter.AssigneeIssuer = &raw
+	}
 	filter.Query = strings.TrimSpace(req.GetQuery())
 	limit, offset, err := pageWindow(req.GetPage())
 	if err != nil {
@@ -795,4 +852,83 @@ func stringPtr(value string) *string {
 		return nil
 	}
 	return &trimmed
+}
+
+func (s *WorkItemService) ClaimWorkItem(ctx context.Context, req *devv1.ClaimWorkItemRequest) (*devv1.ClaimWorkItemResponse, error) {
+	actor, err := workActorFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, err := uuid.Parse(strings.TrimSpace(req.GetId()))
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, "id must be a valid UUID")
+	}
+	lease := req.GetLeaseSeconds()
+	if lease == 0 {
+		lease = 300
+	}
+	item, claim, err := s.service.Claim(ctx, actor, id, int(lease))
+	if err != nil {
+		return nil, appError(s.logger, err)
+	}
+	return &devv1.ClaimWorkItemResponse{
+		WorkItem:   workItemToProto(item),
+		LeaseToken: claim.LeaseToken.String(),
+		ExpiresAt:  timestamppb.New(claim.ExpiresAt),
+	}, nil
+}
+
+func (s *WorkItemService) RenewClaim(ctx context.Context, req *devv1.RenewClaimRequest) (*devv1.RenewClaimResponse, error) {
+	actor, err := workActorFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, err := uuid.Parse(strings.TrimSpace(req.GetId()))
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, "id must be a valid UUID")
+	}
+	token, err := uuid.Parse(strings.TrimSpace(req.GetLeaseToken()))
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, "lease_token must be a valid UUID")
+	}
+	lease := req.GetLeaseSeconds()
+	if lease == 0 {
+		lease = 300
+	}
+	claim, err := s.service.RenewClaim(ctx, actor, id, token, int(lease))
+	if err != nil {
+		return nil, appError(s.logger, err)
+	}
+	return &devv1.RenewClaimResponse{
+		LeaseToken: claim.LeaseToken.String(),
+		ExpiresAt:  timestamppb.New(claim.ExpiresAt),
+	}, nil
+}
+
+func (s *WorkItemService) ReleaseClaim(ctx context.Context, req *devv1.ReleaseClaimRequest) (*devv1.ReleaseClaimResponse, error) {
+	actor, err := workActorFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, err := uuid.Parse(strings.TrimSpace(req.GetId()))
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, "id must be a valid UUID")
+	}
+	token, err := uuid.Parse(strings.TrimSpace(req.GetLeaseToken()))
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, "lease_token must be a valid UUID")
+	}
+	if err := s.service.ReleaseClaim(ctx, actor, id, token); err != nil {
+		return nil, appError(s.logger, err)
+	}
+	return &devv1.ReleaseClaimResponse{}, nil
+}
+
+func hasRole(roles []string, role string) bool {
+	for _, item := range roles {
+		if item == role {
+			return true
+		}
+	}
+	return false
 }

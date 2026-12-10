@@ -1,8 +1,18 @@
 # 14 AI Agent 作为研发成员的 POC-1：迁移、API 与验收
 
 - 日期：2026-12-10
-- 状态：设计稿，待确认后落为 `0014_agent_actors.sql`
+- 状态：POC-1 已实施（`0014_agent_actors.sql`，2026-12-10）
 - 目标：让 agent 以**独立服务身份**领取工作项、提交进度，但不能审批、不能发布、不能越权分配。
+
+## 0. 已落地清单
+
+- 迁移：`backend/migrations/0014_agent_actors.sql`，已应用到 `devmaster_dev` / `devmaster_test`。
+- 身份：`organization_members.principal_type`；`auth.Principal.Type`；`AGENT_DEV` 角色。
+- 分配：`AssignWorkItemRequest.assignee_issuer`，gRPC 层用租户成员校验。
+- 领取：`ClaimWorkItem` / `RenewClaim` / `ReleaseClaim`，`work_item_claims` 租约表（RLS）。
+- 流转：agent 只能到 `IN_PROGRESS` / `IN_REVIEW`。
+- 审计：事件 / 评论 / 工时落 `actor_type` / `author_type` 与 issuer；claim/release 写事件。
+- 测试：`TestAgentClaimAndTransitionBoundary`；`make check`、`make web-check`、`tenancy-inventory` 通过。
 
 ## 1. 结论与范围
 
@@ -123,9 +133,12 @@ ALTER TABLE work_item_events
 ALTER TABLE work_item_events
     ADD CONSTRAINT work_item_events_type_check CHECK (event_type IN (
         'created', 'transitioned', 'assigned', 'updated', 'linked', 'unlinked',
-        'comment.added', 'claimed', 'claim.released', 'claim.expired'
+        'comment.added', 'moved', 'claimed', 'claim.released', 'claim.expired'
     ));
 ```
+
+> 实际迁移里保留了既有 `moved` 类型；新增 claim 事件后，事件流可按
+> `claimed` / `claim.released` 过滤。
 
 配套：
 
@@ -331,8 +344,8 @@ BFF/Web 暂不新增 agent 专用页面；工作项详情显示 `assignee_type` 
 5. **领域状态限制 + 审计列落库**（中）
 6. **验收脚本 + 真栈跑一遍**（中）
 
-建议每步一个 Conventional Commit，最后用 `scripts/agent_poc_acceptance.py`
-把 7.1–7.5 串成可复跑验收。
+POC-1 已按 1–4 落地；尚未补 `scripts/agent_poc_acceptance.py` 的全链路脚本，
+当前由 `TestAgentClaimAndTransitionBoundary` + 真库集成测试覆盖核心路径。
 
 ## 9. 风险与待确认
 

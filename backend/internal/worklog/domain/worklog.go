@@ -27,31 +27,35 @@ type WorkLog struct {
 	OrganizationID uuid.UUID
 	WorkItemID     uuid.UUID
 
-	WorkItemKey string
-	AuthorID    string
-	Minutes     int
-	WorkDate    time.Time
-	Note        *string
-	ProjectCode *string
-	WBSCode     *string
-	GradeCode   *string
-	Source      Source
-	ReversalOf  *uuid.UUID
-	CreatedAt   time.Time
+	WorkItemKey  string
+	AuthorID     string
+	AuthorType   string
+	AuthorIssuer string
+	Minutes      int
+	WorkDate     time.Time
+	Note         *string
+	ProjectCode  *string
+	WBSCode      *string
+	GradeCode    *string
+	Source       Source
+	ReversalOf   *uuid.UUID
+	CreatedAt    time.Time
 }
 
 type NewWorkLogInput struct {
 	OrganizationID uuid.UUID
 	WorkItemID     uuid.UUID
 
-	AuthorID    string
-	Minutes     int
-	WorkDate    time.Time
-	Note        *string
-	ProjectCode *string
-	WBSCode     *string
-	GradeCode   *string
-	Source      Source
+	AuthorID     string
+	AuthorType   string
+	AuthorIssuer string
+	Minutes      int
+	WorkDate     time.Time
+	Note         *string
+	ProjectCode  *string
+	WBSCode      *string
+	GradeCode    *string
+	Source       Source
 }
 
 func NewWorkLog(input NewWorkLogInput) (WorkLog, error) {
@@ -80,6 +84,8 @@ func NewWorkLog(input NewWorkLogInput) (WorkLog, error) {
 		OrganizationID: input.OrganizationID,
 		WorkItemID:     input.WorkItemID,
 		AuthorID:       strings.TrimSpace(input.AuthorID),
+		AuthorType:     input.AuthorType,
+		AuthorIssuer:   input.AuthorIssuer,
 		Minutes:        input.Minutes,
 		WorkDate:       workDate,
 		Note:           trimPtr(input.Note),

@@ -25,7 +25,7 @@ const (
 
 const workLogColumns = `l.id, l.organization_id, l.work_item_id, w.key, l.author_id,
 	l.minutes, l.work_date, l.note, l.project_code, l.wbs_code, l.grade_code,
-	l.source, l.reversal_of, l.created_at`
+	l.source, l.reversal_of, l.created_at, l.author_type, coalesce(l.author_issuer, '')`
 
 type Repository struct {
 	db *database.DB
@@ -89,10 +89,12 @@ func (r *Repository) Insert(ctx context.Context, log domain.WorkLog, outboxEvent
 			}
 		}
 		_, err := tx.ExecContext(ctx, `
-			INSERT INTO work_logs (id, organization_id, work_item_id, author_id, minutes,
+			INSERT INTO work_logs (
+				id, organization_id, work_item_id, author_id, author_type, author_issuer, minutes,
 				work_date, note, project_code, wbs_code, grade_code, source, reversal_of, created_at)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
-			log.ID, log.OrganizationID, log.WorkItemID, log.AuthorID, log.Minutes,
+			VALUES ($1,$2,$3,$4,coalesce(nullif($5,''),'HUMAN'),nullif($6,''),$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+			log.ID, log.OrganizationID, log.WorkItemID, log.AuthorID,
+			log.AuthorType, log.AuthorIssuer, log.Minutes,
 			log.WorkDate, log.Note, log.ProjectCode, log.WBSCode, log.GradeCode,
 			string(log.Source), log.ReversalOf, log.CreatedAt)
 		if err != nil {
@@ -256,7 +258,8 @@ func scanWorkLog(row rowScanner) (domain.WorkLog, error) {
 	)
 	if err := row.Scan(&log.ID, &log.OrganizationID, &log.WorkItemID, &log.WorkItemKey,
 		&log.AuthorID, &log.Minutes, &workDate, &log.Note, &log.ProjectCode, &log.WBSCode,
-		&log.GradeCode, &source, &reversal, &log.CreatedAt); err != nil {
+		&log.GradeCode, &source, &reversal, &log.CreatedAt,
+		&log.AuthorType, &log.AuthorIssuer); err != nil {
 		return domain.WorkLog{}, err
 	}
 	log.WorkDate = workDate

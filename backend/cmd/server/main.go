@@ -125,7 +125,7 @@ func run() error {
 	grpcServer := grpctransport.NewServer(
 		authenticator, metrics, logger,
 		grpctransport.NewProductService(productService, db, metrics, logger),
-		grpctransport.NewWorkItemService(workItemService, db, logger),
+		grpctransport.NewWorkItemService(workItemService, db, logger).WithMemberResolver(tenants),
 		grpctransport.NewSprintService(sprintService, db, logger),
 		grpctransport.NewBoardService(boardService, db, logger),
 		grpctransport.NewVersionService(versionService, db, logger),

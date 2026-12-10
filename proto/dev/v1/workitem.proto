@@ -105,6 +105,8 @@ message WorkItem {
   string actual_behavior = 34;
   string version_id = 35;
   string affects_version_id = 36;
+  string assignee_issuer = 37;
+  string assignee_type = 38;
 }
 
 message CreateWorkItemRequest {
@@ -191,11 +193,45 @@ message AssignWorkItemRequest {
   string id = 2;
   // 空字符串表示取消指派；用 optional 区分"没传"与"传空"。
   optional string assignee_id = 3;
+  // agent 分配必填；人类旧客户端可不传。
+  optional string assignee_issuer = 4;
 }
 
 message AssignWorkItemResponse {
   WorkItem work_item = 1;
 }
+
+message ClaimWorkItemRequest {
+  WriteOptions options = 1;
+  string id = 2;
+  int32 lease_seconds = 3;
+}
+
+message ClaimWorkItemResponse {
+  WorkItem work_item = 1;
+  string lease_token = 2;
+  google.protobuf.Timestamp expires_at = 3;
+}
+
+message RenewClaimRequest {
+  WriteOptions options = 1;
+  string id = 2;
+  string lease_token = 3;
+  int32 lease_seconds = 4;
+}
+
+message RenewClaimResponse {
+  string lease_token = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}
+
+message ReleaseClaimRequest {
+  WriteOptions options = 1;
+  string id = 2;
+  string lease_token = 3;
+}
+
+message ReleaseClaimResponse {}
 
 message ListWorkItemsRequest {
   string product_id = 1;
@@ -204,6 +240,8 @@ message ListWorkItemsRequest {
   string assignee_id = 4;
   string query = 5;
   PageRequest page = 6;
+  string assignee_issuer = 7;
+  bool only_mine = 8;
 }
 
 message ListWorkItemsResponse {
@@ -309,6 +347,9 @@ service WorkItemService {
   rpc UpdateWorkItem(UpdateWorkItemRequest) returns (UpdateWorkItemResponse);
   rpc TransitionWorkItem(TransitionWorkItemRequest) returns (TransitionWorkItemResponse);
   rpc AssignWorkItem(AssignWorkItemRequest) returns (AssignWorkItemResponse);
+  rpc ClaimWorkItem(ClaimWorkItemRequest) returns (ClaimWorkItemResponse);
+  rpc RenewClaim(RenewClaimRequest) returns (RenewClaimResponse);
+  rpc ReleaseClaim(ReleaseClaimRequest) returns (ReleaseClaimResponse);
   rpc ListWorkItems(ListWorkItemsRequest) returns (ListWorkItemsResponse);
   rpc SearchWorkItems(SearchWorkItemsRequest) returns (SearchWorkItemsResponse);
   rpc AddComment(AddCommentRequest) returns (AddCommentResponse);

@@ -30,6 +30,8 @@ type organizationClaim struct {
 
 type Principal struct {
 	Subject string
+	// Type 是 HUMAN | AGENT；租户内 agent 只能持有 AGENT_DEV。
+	Type string
 	// Issuer 是 token 的实际签发方。人身份键是 (issuer, sub)；
 	// 双 issuer 过渡期不能再用全局 cfg.Auth.Issuer 代替。
 	Issuer             string
@@ -86,9 +88,12 @@ var MethodRules = map[string]Rule{
 	"/dev.v1.WorkItemService/ListWorkItemEvents": {RequireOrganization: true},
 	"/dev.v1.WorkItemService/CreateWorkItem":     {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
 	"/dev.v1.WorkItemService/UpdateWorkItem":     {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
-	"/dev.v1.WorkItemService/TransitionWorkItem": {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
+	"/dev.v1.WorkItemService/TransitionWorkItem": {RequireOrganization: true, Roles: []string{"DEV_MEMBER", "AGENT_DEV"}, Write: true},
 	"/dev.v1.WorkItemService/AssignWorkItem":     {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
-	"/dev.v1.WorkItemService/AddComment":         {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
+	"/dev.v1.WorkItemService/ClaimWorkItem":      {RequireOrganization: true, Roles: []string{"AGENT_DEV"}, Write: true},
+	"/dev.v1.WorkItemService/RenewClaim":         {RequireOrganization: true, Roles: []string{"AGENT_DEV"}, Write: true},
+	"/dev.v1.WorkItemService/ReleaseClaim":       {RequireOrganization: true, Roles: []string{"AGENT_DEV"}, Write: true},
+	"/dev.v1.WorkItemService/AddComment":         {RequireOrganization: true, Roles: []string{"DEV_MEMBER", "AGENT_DEV"}, Write: true},
 	"/dev.v1.WorkItemService/AddLink":            {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
 	"/dev.v1.WorkItemService/RemoveLink":         {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
 
@@ -120,7 +125,7 @@ var MethodRules = map[string]Rule{
 	"/dev.v1.WorkLogService/GetWorkLog":     {RequireOrganization: true},
 	"/dev.v1.WorkLogService/ListWorkLogs":   {RequireOrganization: true},
 	"/dev.v1.WorkLogService/SumWorkLogs":    {RequireOrganization: true},
-	"/dev.v1.WorkLogService/LogWork":        {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
+	"/dev.v1.WorkLogService/LogWork":        {RequireOrganization: true, Roles: []string{"DEV_MEMBER", "AGENT_DEV"}, Write: true},
 	"/dev.v1.WorkLogService/ReverseWorkLog": {RequireOrganization: true, Roles: []string{"DEV_MEMBER"}, Write: true},
 
 	// 集成只读面：it-solution 的 devmaster-service 客户端带 org_ids 调用。
@@ -152,6 +157,7 @@ func New(ctx context.Context, cfg config.AuthConfig) (*Authenticator, error) {
 			enabled: false,
 			demo: Principal{
 				Subject:            cfg.DemoSubject,
+				Type:               "HUMAN",
 				Issuer:             "demo",
 				OrganizationID:     orgID,
 				OrganizationCode:   "devmaster-local",
@@ -265,8 +271,13 @@ func (a *Authenticator) principalFrom(ctx context.Context) (Principal, error) {
 		return Principal{}, status.Error(codes.PermissionDenied, "organization membership has no roles")
 	}
 	// realm_access.roles 不参与租户授权；roles 一律取自 organization_members。
+	principalType := member.PrincipalType
+	if principalType == "" {
+		principalType = "HUMAN"
+	}
 	return Principal{
 		Subject:            token.Subject,
+		Type:               principalType,
 		Issuer:             issuer,
 		OrganizationID:     org.ID,
 		OrganizationCode:   org.Code,

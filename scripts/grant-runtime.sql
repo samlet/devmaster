@@ -12,6 +12,8 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO devmaster_app;
 -- 默认只给业务确实需要的 DELETE：当前只有移除工作项链接。
 REVOKE DELETE ON ALL TABLES IN SCHEMA public FROM devmaster_app;
 GRANT DELETE ON work_item_links TO devmaster_app;
+-- claim 释放需要 DELETE；只允许删本租户的租约行（RLS 兜底）。
+GRANT DELETE ON work_item_claims TO devmaster_app;
 
 -- append-only 表：DELETE 一律不给；work_logs 的 FOR UPDATE 锁需要 UPDATE 权限，
 -- 真正的改写仍被 append-only 触发器拒绝。work_item_events 没有这种锁，UPDATE 也收回。

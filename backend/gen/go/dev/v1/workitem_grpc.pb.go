@@ -24,6 +24,9 @@ const (
 	WorkItemService_UpdateWorkItem_FullMethodName     = "/dev.v1.WorkItemService/UpdateWorkItem"
 	WorkItemService_TransitionWorkItem_FullMethodName = "/dev.v1.WorkItemService/TransitionWorkItem"
 	WorkItemService_AssignWorkItem_FullMethodName     = "/dev.v1.WorkItemService/AssignWorkItem"
+	WorkItemService_ClaimWorkItem_FullMethodName      = "/dev.v1.WorkItemService/ClaimWorkItem"
+	WorkItemService_RenewClaim_FullMethodName         = "/dev.v1.WorkItemService/RenewClaim"
+	WorkItemService_ReleaseClaim_FullMethodName       = "/dev.v1.WorkItemService/ReleaseClaim"
 	WorkItemService_ListWorkItems_FullMethodName      = "/dev.v1.WorkItemService/ListWorkItems"
 	WorkItemService_SearchWorkItems_FullMethodName    = "/dev.v1.WorkItemService/SearchWorkItems"
 	WorkItemService_AddComment_FullMethodName         = "/dev.v1.WorkItemService/AddComment"
@@ -43,6 +46,9 @@ type WorkItemServiceClient interface {
 	UpdateWorkItem(ctx context.Context, in *UpdateWorkItemRequest, opts ...grpc.CallOption) (*UpdateWorkItemResponse, error)
 	TransitionWorkItem(ctx context.Context, in *TransitionWorkItemRequest, opts ...grpc.CallOption) (*TransitionWorkItemResponse, error)
 	AssignWorkItem(ctx context.Context, in *AssignWorkItemRequest, opts ...grpc.CallOption) (*AssignWorkItemResponse, error)
+	ClaimWorkItem(ctx context.Context, in *ClaimWorkItemRequest, opts ...grpc.CallOption) (*ClaimWorkItemResponse, error)
+	RenewClaim(ctx context.Context, in *RenewClaimRequest, opts ...grpc.CallOption) (*RenewClaimResponse, error)
+	ReleaseClaim(ctx context.Context, in *ReleaseClaimRequest, opts ...grpc.CallOption) (*ReleaseClaimResponse, error)
 	ListWorkItems(ctx context.Context, in *ListWorkItemsRequest, opts ...grpc.CallOption) (*ListWorkItemsResponse, error)
 	SearchWorkItems(ctx context.Context, in *SearchWorkItemsRequest, opts ...grpc.CallOption) (*SearchWorkItemsResponse, error)
 	AddComment(ctx context.Context, in *AddCommentRequest, opts ...grpc.CallOption) (*AddCommentResponse, error)
@@ -105,6 +111,36 @@ func (c *workItemServiceClient) AssignWorkItem(ctx context.Context, in *AssignWo
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(AssignWorkItemResponse)
 	err := c.cc.Invoke(ctx, WorkItemService_AssignWorkItem_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workItemServiceClient) ClaimWorkItem(ctx context.Context, in *ClaimWorkItemRequest, opts ...grpc.CallOption) (*ClaimWorkItemResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ClaimWorkItemResponse)
+	err := c.cc.Invoke(ctx, WorkItemService_ClaimWorkItem_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workItemServiceClient) RenewClaim(ctx context.Context, in *RenewClaimRequest, opts ...grpc.CallOption) (*RenewClaimResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RenewClaimResponse)
+	err := c.cc.Invoke(ctx, WorkItemService_RenewClaim_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workItemServiceClient) ReleaseClaim(ctx context.Context, in *ReleaseClaimRequest, opts ...grpc.CallOption) (*ReleaseClaimResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReleaseClaimResponse)
+	err := c.cc.Invoke(ctx, WorkItemService_ReleaseClaim_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -200,6 +236,9 @@ type WorkItemServiceServer interface {
 	UpdateWorkItem(context.Context, *UpdateWorkItemRequest) (*UpdateWorkItemResponse, error)
 	TransitionWorkItem(context.Context, *TransitionWorkItemRequest) (*TransitionWorkItemResponse, error)
 	AssignWorkItem(context.Context, *AssignWorkItemRequest) (*AssignWorkItemResponse, error)
+	ClaimWorkItem(context.Context, *ClaimWorkItemRequest) (*ClaimWorkItemResponse, error)
+	RenewClaim(context.Context, *RenewClaimRequest) (*RenewClaimResponse, error)
+	ReleaseClaim(context.Context, *ReleaseClaimRequest) (*ReleaseClaimResponse, error)
 	ListWorkItems(context.Context, *ListWorkItemsRequest) (*ListWorkItemsResponse, error)
 	SearchWorkItems(context.Context, *SearchWorkItemsRequest) (*SearchWorkItemsResponse, error)
 	AddComment(context.Context, *AddCommentRequest) (*AddCommentResponse, error)
@@ -232,6 +271,15 @@ func (UnimplementedWorkItemServiceServer) TransitionWorkItem(context.Context, *T
 }
 func (UnimplementedWorkItemServiceServer) AssignWorkItem(context.Context, *AssignWorkItemRequest) (*AssignWorkItemResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method AssignWorkItem not implemented")
+}
+func (UnimplementedWorkItemServiceServer) ClaimWorkItem(context.Context, *ClaimWorkItemRequest) (*ClaimWorkItemResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ClaimWorkItem not implemented")
+}
+func (UnimplementedWorkItemServiceServer) RenewClaim(context.Context, *RenewClaimRequest) (*RenewClaimResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method RenewClaim not implemented")
+}
+func (UnimplementedWorkItemServiceServer) ReleaseClaim(context.Context, *ReleaseClaimRequest) (*ReleaseClaimResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ReleaseClaim not implemented")
 }
 func (UnimplementedWorkItemServiceServer) ListWorkItems(context.Context, *ListWorkItemsRequest) (*ListWorkItemsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListWorkItems not implemented")
@@ -364,6 +412,60 @@ func _WorkItemService_AssignWorkItem_Handler(srv interface{}, ctx context.Contex
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(WorkItemServiceServer).AssignWorkItem(ctx, req.(*AssignWorkItemRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkItemService_ClaimWorkItem_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ClaimWorkItemRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkItemServiceServer).ClaimWorkItem(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkItemService_ClaimWorkItem_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkItemServiceServer).ClaimWorkItem(ctx, req.(*ClaimWorkItemRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkItemService_RenewClaim_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RenewClaimRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkItemServiceServer).RenewClaim(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkItemService_RenewClaim_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkItemServiceServer).RenewClaim(ctx, req.(*RenewClaimRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkItemService_ReleaseClaim_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReleaseClaimRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkItemServiceServer).ReleaseClaim(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkItemService_ReleaseClaim_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkItemServiceServer).ReleaseClaim(ctx, req.(*ReleaseClaimRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -538,6 +640,18 @@ var WorkItemService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "AssignWorkItem",
 			Handler:    _WorkItemService_AssignWorkItem_Handler,
+		},
+		{
+			MethodName: "ClaimWorkItem",
+			Handler:    _WorkItemService_ClaimWorkItem_Handler,
+		},
+		{
+			MethodName: "RenewClaim",
+			Handler:    _WorkItemService_RenewClaim_Handler,
+		},
+		{
+			MethodName: "ReleaseClaim",
+			Handler:    _WorkItemService_ReleaseClaim_Handler,
 		},
 		{
 			MethodName: "ListWorkItems",

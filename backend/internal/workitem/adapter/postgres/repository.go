@@ -31,7 +31,7 @@ const workItemColumns = `id, organization_id, key, product_id, type, status, res
 	custom_fields, blocked_reason, reopened_count, version, created_at, updated_at,
 	resolved_at, closed_at, sprint_id, story_points, estimate_minutes,
 	platform, build_number, repro_steps, expected_behavior, actual_behavior,
-	version_id, affects_version_id`
+	version_id, affects_version_id, assignee_issuer`
 
 type Repository struct {
 	db     *database.DB
@@ -126,8 +126,8 @@ func insertWorkItem(ctx context.Context, tx *sql.Tx, item domain.WorkItem) error
 			custom_fields, blocked_reason, reopened_count, version, created_at, updated_at,
 			resolved_at, closed_at, sprint_id, story_points, estimate_minutes,
 			platform, build_number, repro_steps, expected_behavior, actual_behavior,
-			version_id, affects_version_id
-		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38)`,
+			version_id, affects_version_id, assignee_issuer
+		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39)`,
 		item.ID, item.OrganizationID, item.Key, item.ProductID, string(item.Type), string(item.Status),
 		derefResolution(item.Resolution), item.Title, item.DescriptionMD, item.AcceptanceCriteria,
 		int16(item.Priority), derefSeverity(item.Severity), item.Environment, item.ReporterID,
@@ -136,7 +136,7 @@ func insertWorkItem(ctx context.Context, tx *sql.Tx, item domain.WorkItem) error
 		item.UpdatedAt, item.ResolvedAt, item.ClosedAt,
 		item.SprintID, item.StoryPoints, item.EstimateMinutes,
 		item.Platform, item.BuildNumber, item.ReproSteps, item.ExpectedBehavior,
-		item.ActualBehavior, item.VersionID, item.AffectsVersionID)
+		item.ActualBehavior, item.VersionID, item.AffectsVersionID, item.AssigneeIssuer)
 	if err != nil {
 		return fmt.Errorf("insert work item: %w", err)
 	}
@@ -150,10 +150,12 @@ func insertEvent(ctx context.Context, tx *sql.Tx, organizationID uuid.UUID, even
 	}
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO work_item_events (
-			organization_id, work_item_id, event_type, from_status, to_status, actor_id, payload, occurred_at
-		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+			organization_id, work_item_id, event_type, from_status, to_status, actor_id,
+			actor_type, actor_issuer, payload, occurred_at
+		) VALUES ($1,$2,$3,$4,$5,$6,coalesce(nullif($7,''),'HUMAN'),$8,$9,$10)`,
 		organizationID, event.WorkItemID, event.EventType, derefStatus(event.FromStatus),
-		derefStatus(event.ToStatus), nullableString(event.ActorID), payload, event.OccurredAt)
+		derefStatus(event.ToStatus), nullableString(event.ActorID), event.ActorType,
+		nullableString(event.ActorIssuer), payload, event.OccurredAt)
 	if err != nil {
 		return fmt.Errorf("insert work item event: %w", err)
 	}
@@ -305,15 +307,15 @@ func updateWorkItem(ctx context.Context, tx *sql.Tx, item domain.WorkItem, expec
 			sprint_id = $21, story_points = $22, estimate_minutes = $23,
 			platform = $24, build_number = $25, repro_steps = $26,
 			expected_behavior = $27, actual_behavior = $28,
-			version_id = $29, affects_version_id = $30
-		WHERE organization_id = $31 AND id = $32 AND version = $33`,
+			version_id = $29, affects_version_id = $30, assignee_issuer = $31
+		WHERE organization_id = $32 AND id = $33 AND version = $34`,
 		string(item.Status), derefResolution(item.Resolution), item.Title, item.DescriptionMD,
 		item.AcceptanceCriteria, int16(item.Priority), derefSeverity(item.Severity), item.Environment,
 		item.AssigneeID, item.Rank, item.ProjectCode, item.WBSCode, item.ExternalRef,
 		customFields, item.BlockedReason, item.ReopenedCount, item.Version, item.UpdatedAt,
 		item.ResolvedAt, item.ClosedAt, item.SprintID, item.StoryPoints, item.EstimateMinutes,
 		item.Platform, item.BuildNumber, item.ReproSteps, item.ExpectedBehavior,
-		item.ActualBehavior, item.VersionID, item.AffectsVersionID,
+		item.ActualBehavior, item.VersionID, item.AffectsVersionID, item.AssigneeIssuer,
 		item.OrganizationID, item.ID, expectedVersion)
 	if err != nil {
 		var pgErr *pgconn.PgError
@@ -454,10 +456,11 @@ func rebalanceProduct(ctx context.Context, tx *sql.Tx, organizationID, productID
 func (r *Repository) AddComment(ctx context.Context, comment domain.Comment, event application.EventRecord) (domain.Comment, error) {
 	err := r.db.InOrgTx(ctx, comment.OrganizationID, func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `
-			INSERT INTO comments (id, organization_id, work_item_id, author_id, body_md, created_at)
-			VALUES ($1,$2,$3,$4,$5,$6)`,
+			INSERT INTO comments (
+				id, organization_id, work_item_id, author_id, author_type, author_issuer, body_md, created_at
+			) VALUES ($1,$2,$3,$4,coalesce(nullif($5,''),'HUMAN'),$6,$7,$8)`,
 			comment.ID, comment.OrganizationID, comment.WorkItemID, comment.AuthorID,
-			comment.BodyMD, comment.CreatedAt)
+			comment.AuthorType, nullableString(comment.AuthorIssuer), comment.BodyMD, comment.CreatedAt)
 		if err != nil {
 			var pgErr *pgconn.PgError
 			if errors.As(err, &pgErr) && pgErr.Code == foreignKeyViolation {
@@ -477,7 +480,8 @@ func (r *Repository) ListComments(ctx context.Context, organizationID, workItemI
 	var items []domain.Comment
 	err := r.db.InOrgTx(ctx, organizationID, func(tx *sql.Tx) error {
 		rows, err := tx.QueryContext(ctx, `
-			SELECT id, organization_id, work_item_id, author_id, body_md, created_at, edited_at
+			SELECT id, organization_id, work_item_id, author_id, author_type,
+			       coalesce(author_issuer, ''), body_md, created_at, edited_at
 			  FROM comments
 			 WHERE organization_id = $1 AND work_item_id = $2
 			 ORDER BY created_at`, organizationID, workItemID)
@@ -488,7 +492,7 @@ func (r *Repository) ListComments(ctx context.Context, organizationID, workItemI
 		for rows.Next() {
 			var item domain.Comment
 			if err := rows.Scan(&item.ID, &item.OrganizationID, &item.WorkItemID, &item.AuthorID,
-				&item.BodyMD, &item.CreatedAt, &item.EditedAt); err != nil {
+				&item.AuthorType, &item.AuthorIssuer, &item.BodyMD, &item.CreatedAt, &item.EditedAt); err != nil {
 				return fmt.Errorf("scan comment: %w", err)
 			}
 			items = append(items, item)
@@ -645,32 +649,33 @@ type rowScanner interface {
 
 func scanWorkItem(row rowScanner) (domain.WorkItem, error) {
 	var (
-		item          domain.WorkItem
-		itemType      string
-		status        string
-		resolution    *string
-		acceptance    *string
-		priority      int16
-		severity      *string
-		environment   *string
-		assignee      *string
-		parentID      *uuid.UUID
-		sprintID      *uuid.UUID
-		storyPoints   *int16
-		estimateMin   *int32
-		platform      *string
-		buildNumber   *string
-		reproSteps    *string
-		expected      *string
-		actual        *string
-		versionID     *uuid.UUID
-		affectsID     *uuid.UUID
-		projectCode   *string
-		wbsCode       *string
-		externalRef   *string
-		customFields  []byte
-		blockedReason *string
-		reopenedCount int16
+		item           domain.WorkItem
+		itemType       string
+		status         string
+		resolution     *string
+		acceptance     *string
+		priority       int16
+		severity       *string
+		environment    *string
+		assignee       *string
+		assigneeIssuer *string
+		parentID       *uuid.UUID
+		sprintID       *uuid.UUID
+		storyPoints    *int16
+		estimateMin    *int32
+		platform       *string
+		buildNumber    *string
+		reproSteps     *string
+		expected       *string
+		actual         *string
+		versionID      *uuid.UUID
+		affectsID      *uuid.UUID
+		projectCode    *string
+		wbsCode        *string
+		externalRef    *string
+		customFields   []byte
+		blockedReason  *string
+		reopenedCount  int16
 	)
 	if err := row.Scan(
 		&item.ID, &item.OrganizationID, &item.Key, &item.ProductID, &itemType, &status,
@@ -680,6 +685,7 @@ func scanWorkItem(row rowScanner) (domain.WorkItem, error) {
 		&item.Version, &item.CreatedAt, &item.UpdatedAt, &item.ResolvedAt, &item.ClosedAt,
 		&sprintID, &storyPoints, &estimateMin,
 		&platform, &buildNumber, &reproSteps, &expected, &actual, &versionID, &affectsID,
+		&assigneeIssuer,
 	); err != nil {
 		return domain.WorkItem{}, err
 	}
@@ -697,6 +703,7 @@ func scanWorkItem(row rowScanner) (domain.WorkItem, error) {
 	item.Priority = domain.Priority(priority)
 	item.Environment = environment
 	item.AssigneeID = assignee
+	item.AssigneeIssuer = assigneeIssuer
 	item.ParentID = parentID
 	item.SprintID = sprintID
 	item.StoryPoints = storyPoints

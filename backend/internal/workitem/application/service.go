@@ -17,19 +17,23 @@ import (
 
 type Actor struct {
 	Subject        string
+	Type           string
+	Issuer         string
 	OrganizationID uuid.UUID
 	Roles          []string
 }
 
 // EventRecord 是 work_item_events 的一行。
 type EventRecord struct {
-	WorkItemID uuid.UUID
-	EventType  string
-	FromStatus *domain.Status
-	ToStatus   *domain.Status
-	ActorID    string
-	Payload    map[string]any
-	OccurredAt time.Time
+	WorkItemID  uuid.UUID
+	EventType   string
+	FromStatus  *domain.Status
+	ToStatus    *domain.Status
+	ActorID     string
+	ActorType   string
+	ActorIssuer string
+	Payload     map[string]any
+	OccurredAt  time.Time
 }
 
 type Repository interface {
@@ -47,17 +51,21 @@ type Repository interface {
 	RemoveLink(ctx context.Context, organizationID, fromID, toID uuid.UUID, linkType domain.LinkType, event EventRecord) error
 	ListLinks(ctx context.Context, organizationID, workItemID uuid.UUID) ([]domain.Link, error)
 	ListEvents(ctx context.Context, organizationID, workItemID uuid.UUID) ([]EventRecord, error)
+	Claim(ctx context.Context, organizationID, workItemID uuid.UUID, agentIssuer, agentSubject string, leaseSeconds int) (domain.Claim, error)
+	RenewClaim(ctx context.Context, organizationID, workItemID uuid.UUID, agentIssuer, agentSubject string, token uuid.UUID, leaseSeconds int) (domain.Claim, error)
+	ReleaseClaim(ctx context.Context, organizationID, workItemID uuid.UUID, agentIssuer, agentSubject string, token uuid.UUID) error
 }
 
 type ListFilter struct {
-	ProductID  *uuid.UUID
-	Type       domain.Type
-	Statuses   []domain.Status
-	AssigneeID *string
-	SprintID   *uuid.UUID
-	Query      string
-	Limit      int
-	Offset     int
+	ProductID      *uuid.UUID
+	Type           domain.Type
+	Statuses       []domain.Status
+	AssigneeID     *string
+	AssigneeIssuer *string
+	SprintID       *uuid.UUID
+	Query          string
+	Limit          int
+	Offset         int
 }
 
 type CreateCommand struct {
@@ -112,6 +120,7 @@ type MoveCommand struct {
 type AssignCommand struct {
 	WorkItemID      uuid.UUID
 	AssigneeID      *string
+	AssigneeIssuer  *string
 	ExpectedVersion int
 }
 
@@ -183,12 +192,14 @@ func (s *Service) Create(ctx context.Context, actor Actor, cmd CreateCommand) (d
 	}
 
 	event := EventRecord{
-		WorkItemID: item.ID,
-		EventType:  "created",
-		ToStatus:   &item.Status,
-		ActorID:    actor.Subject,
-		Payload:    map[string]any{"key": item.Key, "type": string(item.Type)},
-		OccurredAt: item.CreatedAt,
+		WorkItemID:  item.ID,
+		EventType:   "created",
+		ToStatus:    &item.Status,
+		ActorID:     actor.Subject,
+		ActorType:   actor.Type,
+		ActorIssuer: actor.Issuer,
+		Payload:     map[string]any{"key": item.Key, "type": string(item.Type)},
+		OccurredAt:  item.CreatedAt,
 	}
 	outboxEvent, err := outbox.NewEvent(outbox.NewEventParams{
 		OrganizationID:   actor.OrganizationID,
@@ -241,11 +252,13 @@ func (s *Service) Update(ctx context.Context, actor Actor, cmd UpdateCommand) (d
 		return item, nil
 	}
 	event := EventRecord{
-		WorkItemID: item.ID,
-		EventType:  "updated",
-		ActorID:    actor.Subject,
-		Payload:    map[string]any{"fields": changed},
-		OccurredAt: item.UpdatedAt,
+		WorkItemID:  item.ID,
+		EventType:   "updated",
+		ActorID:     actor.Subject,
+		ActorType:   actor.Type,
+		ActorIssuer: actor.Issuer,
+		Payload:     map[string]any{"fields": changed},
+		OccurredAt:  item.UpdatedAt,
 	}
 	return s.repo.Update(ctx, item, cmd.ExpectedVersion, []EventRecord{event}, nil)
 }
@@ -257,6 +270,7 @@ func (s *Service) Transition(ctx context.Context, actor Actor, cmd TransitionCom
 	}
 	from, err := item.Transition(cmd.To, domain.TransitionContext{
 		Actor:      actor.Subject,
+		ActorType:  actor.Type,
 		Roles:      actor.Roles,
 		ReporterID: item.ReporterID,
 		AssigneeID: item.AssigneeID,
@@ -267,11 +281,13 @@ func (s *Service) Transition(ctx context.Context, actor Actor, cmd TransitionCom
 		return domain.WorkItem{}, err
 	}
 	event := EventRecord{
-		WorkItemID: item.ID,
-		EventType:  "transitioned",
-		FromStatus: &from,
-		ToStatus:   &item.Status,
-		ActorID:    actor.Subject,
+		WorkItemID:  item.ID,
+		EventType:   "transitioned",
+		FromStatus:  &from,
+		ToStatus:    &item.Status,
+		ActorID:     actor.Subject,
+		ActorType:   actor.Type,
+		ActorIssuer: actor.Issuer,
 		Payload: map[string]any{
 			"resolution": derefResolution(item.Resolution),
 			"comment":    strings.TrimSpace(cmd.Comment),
@@ -311,6 +327,7 @@ func (s *Service) Move(ctx context.Context, actor Actor, cmd MoveCommand) (domai
 	if cmd.To != "" && cmd.To != item.Status {
 		from, err = item.Transition(cmd.To, domain.TransitionContext{
 			Actor:      actor.Subject,
+			ActorType:  actor.Type,
 			Roles:      actor.Roles,
 			ReporterID: item.ReporterID,
 			AssigneeID: item.AssigneeID,
@@ -343,11 +360,13 @@ func (s *Service) Move(ctx context.Context, actor Actor, cmd MoveCommand) (domai
 		item.MarkMoved()
 	}
 	event := EventRecord{
-		WorkItemID: item.ID,
-		EventType:  "moved",
-		FromStatus: &from,
-		ToStatus:   &item.Status,
-		ActorID:    actor.Subject,
+		WorkItemID:  item.ID,
+		EventType:   "moved",
+		FromStatus:  &from,
+		ToStatus:    &item.Status,
+		ActorID:     actor.Subject,
+		ActorType:   actor.Type,
+		ActorIssuer: actor.Issuer,
 		Payload: map[string]any{
 			"prev_id": derefUUID(cmd.PrevID),
 			"next_id": derefUUID(cmd.NextID),
@@ -363,16 +382,21 @@ func (s *Service) Assign(ctx context.Context, actor Actor, cmd AssignCommand) (d
 		return domain.WorkItem{}, err
 	}
 	previous := item.AssigneeID
-	if err := item.Assign(cmd.AssigneeID); err != nil {
+	previousIssuer := item.AssigneeIssuer
+	if err := item.Assign(cmd.AssigneeID, cmd.AssigneeIssuer); err != nil {
 		return domain.WorkItem{}, err
 	}
 	event := EventRecord{
-		WorkItemID: item.ID,
-		EventType:  "assigned",
-		ActorID:    actor.Subject,
+		WorkItemID:  item.ID,
+		EventType:   "assigned",
+		ActorID:     actor.Subject,
+		ActorType:   actor.Type,
+		ActorIssuer: actor.Issuer,
 		Payload: map[string]any{
-			"assignee_id":          derefString(item.AssigneeID),
-			"previous_assignee_id": derefString(previous),
+			"assignee_id":              derefString(item.AssigneeID),
+			"assignee_issuer":          derefString(item.AssigneeIssuer),
+			"previous_assignee_id":     derefString(previous),
+			"previous_assignee_issuer": derefString(previousIssuer),
 		},
 		OccurredAt: item.UpdatedAt,
 	}
@@ -384,10 +408,12 @@ func (s *Service) Assign(ctx context.Context, actor Actor, cmd AssignCommand) (d
 		AggregateVersion: int64(item.Version),
 		EventType:        "dev.v1.workitem.assigned",
 		Payload: map[string]any{
-			"work_item_id":         item.ID.String(),
-			"key":                  item.Key,
-			"assignee_id":          derefString(item.AssigneeID),
-			"previous_assignee_id": derefString(previous),
+			"work_item_id":             item.ID.String(),
+			"key":                      item.Key,
+			"assignee_id":              derefString(item.AssigneeID),
+			"assignee_issuer":          derefString(item.AssigneeIssuer),
+			"previous_assignee_id":     derefString(previous),
+			"previous_assignee_issuer": derefString(previousIssuer),
 		},
 	})
 	if err != nil {
@@ -401,17 +427,21 @@ func (s *Service) AddComment(ctx context.Context, actor Actor, workItemID uuid.U
 		OrganizationID: actor.OrganizationID,
 		WorkItemID:     workItemID,
 		AuthorID:       actor.Subject,
+		AuthorType:     actor.Type,
+		AuthorIssuer:   actor.Issuer,
 		BodyMD:         body,
 	})
 	if err != nil {
 		return domain.Comment{}, err
 	}
 	event := EventRecord{
-		WorkItemID: workItemID,
-		EventType:  "comment.added",
-		ActorID:    actor.Subject,
-		Payload:    map[string]any{"comment_id": comment.ID.String()},
-		OccurredAt: comment.CreatedAt,
+		WorkItemID:  workItemID,
+		EventType:   "comment.added",
+		ActorID:     actor.Subject,
+		ActorType:   actor.Type,
+		ActorIssuer: actor.Issuer,
+		Payload:     map[string]any{"comment_id": comment.ID.String()},
+		OccurredAt:  comment.CreatedAt,
 	}
 	return s.repo.AddComment(ctx, comment, event)
 }
@@ -432,11 +462,13 @@ func (s *Service) AddLink(ctx context.Context, actor Actor, fromID, toID uuid.UU
 		return domain.Link{}, err
 	}
 	event := EventRecord{
-		WorkItemID: fromID,
-		EventType:  "linked",
-		ActorID:    actor.Subject,
-		Payload:    map[string]any{"to_id": toID.String(), "link_type": string(linkType)},
-		OccurredAt: link.CreatedAt,
+		WorkItemID:  fromID,
+		EventType:   "linked",
+		ActorID:     actor.Subject,
+		ActorType:   actor.Type,
+		ActorIssuer: actor.Issuer,
+		Payload:     map[string]any{"to_id": toID.String(), "link_type": string(linkType)},
+		OccurredAt:  link.CreatedAt,
 	}
 	return s.repo.AddLink(ctx, link, event)
 }
@@ -446,11 +478,13 @@ func (s *Service) RemoveLink(ctx context.Context, actor Actor, fromID, toID uuid
 		return apperr.Invalid("to_id", "cannot link a work item to itself")
 	}
 	event := EventRecord{
-		WorkItemID: fromID,
-		EventType:  "unlinked",
-		ActorID:    actor.Subject,
-		Payload:    map[string]any{"to_id": toID.String(), "link_type": string(linkType)},
-		OccurredAt: time.Now().UTC(),
+		WorkItemID:  fromID,
+		EventType:   "unlinked",
+		ActorID:     actor.Subject,
+		ActorType:   actor.Type,
+		ActorIssuer: actor.Issuer,
+		Payload:     map[string]any{"to_id": toID.String(), "link_type": string(linkType)},
+		OccurredAt:  time.Now().UTC(),
 	}
 	return s.repo.RemoveLink(ctx, actor.OrganizationID, fromID, toID, linkType, event)
 }
@@ -482,4 +516,50 @@ func derefResolution(value *domain.Resolution) string {
 		return ""
 	}
 	return string(*value)
+}
+
+// Claim 给 agent 建/续一个任务租约。调用前必须已校验 assignee。
+func (s *Service) Claim(ctx context.Context, actor Actor, workItemID uuid.UUID, leaseSeconds int) (domain.WorkItem, domain.Claim, error) {
+	if actor.Type != "AGENT" || actor.Issuer == "" {
+		return domain.WorkItem{}, domain.Claim{}, apperr.FailedPrecondition("actor", "only an agent can claim a work item")
+	}
+	if leaseSeconds < 60 || leaseSeconds > 3600 {
+		return domain.WorkItem{}, domain.Claim{}, apperr.Invalid("lease_seconds", "must be between 60 and 3600")
+	}
+	item, err := s.repo.GetByID(ctx, actor.OrganizationID, workItemID)
+	if err != nil {
+		return domain.WorkItem{}, domain.Claim{}, err
+	}
+	if item.AssigneeID == nil || *item.AssigneeID != actor.Subject ||
+		item.AssigneeIssuer == nil || *item.AssigneeIssuer != actor.Issuer {
+		return domain.WorkItem{}, domain.Claim{}, apperr.FailedPrecondition("assignee_id", "work item is not assigned to this agent")
+	}
+	if item.Status.Terminal() {
+		return domain.WorkItem{}, domain.Claim{}, apperr.FailedPrecondition("status", "cannot claim a terminal work item")
+	}
+	claim, err := s.repo.Claim(ctx, actor.OrganizationID, workItemID, actor.Issuer, actor.Subject, leaseSeconds)
+	if err != nil {
+		return domain.WorkItem{}, domain.Claim{}, err
+	}
+	return item, claim, nil
+}
+
+func (s *Service) RenewClaim(ctx context.Context, actor Actor, workItemID uuid.UUID, token uuid.UUID, leaseSeconds int) (domain.Claim, error) {
+	if actor.Type != "AGENT" || actor.Issuer == "" {
+		return domain.Claim{}, apperr.FailedPrecondition("actor", "only an agent can renew a claim")
+	}
+	if token == uuid.Nil || leaseSeconds < 60 || leaseSeconds > 3600 {
+		return domain.Claim{}, apperr.Invalid("lease", "lease_token and 60..3600 lease_seconds are required")
+	}
+	return s.repo.RenewClaim(ctx, actor.OrganizationID, workItemID, actor.Issuer, actor.Subject, token, leaseSeconds)
+}
+
+func (s *Service) ReleaseClaim(ctx context.Context, actor Actor, workItemID uuid.UUID, token uuid.UUID) error {
+	if actor.Type != "AGENT" || actor.Issuer == "" {
+		return apperr.FailedPrecondition("actor", "only an agent can release a claim")
+	}
+	if token == uuid.Nil {
+		return apperr.Invalid("lease_token", "is required")
+	}
+	return s.repo.ReleaseClaim(ctx, actor.OrganizationID, workItemID, actor.Issuer, actor.Subject, token)
 }

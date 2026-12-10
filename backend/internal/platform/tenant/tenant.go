@@ -51,6 +51,7 @@ type Member struct {
 	Issuer         string
 	Subject        string
 	AnchorID       string
+	PrincipalType  string
 	Roles          []string
 	Status         string
 }
@@ -150,12 +151,12 @@ func (s *Store) ResolveMember(ctx context.Context, organizationID uuid.UUID, iss
 	)
 	err := s.db.SQL.QueryRowContext(ctx, `
 		SELECT organization_id, issuer, subject, coalesce(anchor_id, ''),
-		       array_to_json(roles)::text, status
+		       principal_type, array_to_json(roles)::text, status
 		  FROM organization_members
 		 WHERE organization_id = $1 AND issuer = $2 AND subject = $3`,
 		organizationID, issuer, subject).
 		Scan(&member.OrganizationID, &member.Issuer, &member.Subject,
-			&member.AnchorID, &rolesRaw, &member.Status)
+			&member.AnchorID, &member.PrincipalType, &rolesRaw, &member.Status)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Member{}, ErrNotFound
 	}

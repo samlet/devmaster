@@ -149,7 +149,7 @@ github.com/xiaofeiwu/subject-registry  => ../../../portals/subject-registry
   orchard Organizations(D1)。
 - 人身份:验签后的 `sub` 去 subject-registry 查锚点,
   **必须带与登记时相同的 issuer**(`SubjectIssuer` 应取 token 的 issuer,不能写死配置)。
-- **RLS 已存在**:当前 19 张表 `ENABLE` + `FORCE ROW LEVEL SECURITY`,
+- **RLS 已存在**:当前 20 张表 `ENABLE` + `FORCE ROW LEVEL SECURITY`,
   策略读 `app.organization_id`;运行时角色 `devmaster_app` 非 owner、非 superuser、
   `NOBYPASSRLS`,启动时会校验角色与策略。
 - **SaaS 控制面已建根与成员**:有 `organizations` / `organization_members` /
