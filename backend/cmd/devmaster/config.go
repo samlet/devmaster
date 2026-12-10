@@ -90,6 +90,9 @@ type credentials struct {
 }
 
 func loadCredentials() (credentials, error) {
+	if value, err := keyringLoad(); err == nil {
+		return value, nil
+	}
 	path := credentialsPath()
 	if path == "" {
 		return credentials{}, errors.New("cannot determine credentials path")
@@ -106,6 +109,10 @@ func loadCredentials() (credentials, error) {
 }
 
 func saveCredentials(value credentials) error {
+	if err := keyringSave(value); err == nil {
+		_ = removeCredentialsFile()
+		return nil
+	}
 	path := credentialsPath()
 	if path == "" {
 		return errors.New("cannot determine credentials path")
@@ -123,7 +130,7 @@ func saveCredentials(value credentials) error {
 	return os.Chmod(path, 0o600)
 }
 
-func removeCredentials() error {
+func removeCredentialsFile() error {
 	path := credentialsPath()
 	if path == "" {
 		return nil
@@ -133,4 +140,11 @@ func removeCredentials() error {
 		return nil
 	}
 	return err
+}
+
+func removeCredentials() error {
+	if err := keyringDelete(); err != nil {
+		return err
+	}
+	return removeCredentialsFile()
 }

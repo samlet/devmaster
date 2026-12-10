@@ -1,7 +1,7 @@
 # 16 SDK 与 CLI 方案
 
 - 日期：2026-12-10
-- 状态：P0 已实现（2026-12-10）
+- 状态：P0 + P1 部分已实现（2026-12-10）
 - 目标：让人类和 agent 不必手写 gRPC/grpcurl，就能安全地读写工作项、领取任务、提交进度。
 - 前置：[14 POC-1](14-AI-Agent研发成员POC-1.md)、[15 POC-2 Runner](15-AI-Agent-Runner-POC-2.md)
 
@@ -14,6 +14,14 @@
 - 本地用真实 token 实测：work list/create/assign/transition/comment/log、agent claim/run/runs 均通过。
 - device authorization 请求已实测；完整浏览器授权需人工打开 verification URI。
 - `make sdk-test`、`make cli-test`、`make cli-build`、`make cli-e2e` 已接入。
+
+### 0.1 P1 已落地
+
+- CLI 增加 `work search`、`product list`、`sprint list --product`、`versions list --product`。
+- 凭据存储改为 **OS keyring 优先**，不可用时回退 `~/.config/devmaster/credentials.json` 0600；
+  `DEVMASTER_NO_KEYRING=1` 可强制文件模式。
+- `cmd/agent-runner` 已改用 Go SDK，跑通 claim → run → 评论 → IN_REVIEW → release。
+- 真实 token 实测 resource 命令与 SDK runner。
 
 ## 1. 结论
 
@@ -394,12 +402,12 @@ make cli-e2e        # 需要本地 server + DEVMASTER_TOKEN
 - `devmaster-cli` Keycloak client 声明；
 - 单测 + 本地 e2e；
 - `backend/cmd/devmaster agent run` 用 SDK 完成与 agent-runner 相同的闭环；
-  `cmd/agent-runner` 暂时保留直连 gRPC 的参考实现，P1 再迁移到 SDK。
+  `cmd/agent-runner` 已迁移到 SDK。
 
 ### P1
 
-- work search、product/sprint/version；
-- keyring、refresh token 自动续期；
+- work search、product/sprint/versions；
+- keyring（已做，含文件回退）、refresh token 自动续期；
 - `--json` 全命令、`--dry-run`、退出码；
 - goreleaser：darwin/linux amd64/arm64。
 

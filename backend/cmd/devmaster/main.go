@@ -68,6 +68,12 @@ func run(args []string) int {
 		return runWork(ctx, cfg, args[1:])
 	case "agent":
 		return runAgent(ctx, cfg, args[1:])
+	case "product":
+		return runProduct(ctx, cfg, args[1:])
+	case "sprint":
+		return runSprint(ctx, cfg, args[1:])
+	case "versions":
+		return runVersion(ctx, cfg, args[1:])
 	case "version":
 		fmt.Printf("devmaster %s\n", cliVersion)
 		return 0
@@ -87,7 +93,10 @@ func printUsage() {
 
 命令:
   auth login|status|logout
-  work list|get|create|assign|transition|comment|log
+  work list|get|create|assign|transition|comment|log|search
+  product list
+  sprint list --product UUID
+  versions list --product UUID
   agent claim|renew|release|runs|run
   version
 

@@ -186,6 +186,22 @@ func runWork(ctx context.Context, cfg settings, args []string) int {
 			return fail(err)
 		}
 		return outputJSONOr(cfg, comment, fmt.Sprintf("comment=%s", comment.Id))
+	case "search":
+		fs := newFlagSet("work search")
+		product := fs.String("product", "", "product UUID")
+		query := fs.String("query", "", "search query")
+		limit := fs.Int("limit", 20, "page size")
+		if err := fs.Parse(args[1:]); err != nil {
+			return fail(usageError{err.Error()})
+		}
+		if strings.TrimSpace(*query) == "" {
+			return fail(usageError{"work search --query TEXT [--product UUID]"})
+		}
+		items, err := client.SearchWorkItems(ctx, *product, *query, int32(*limit))
+		if err != nil {
+			return fail(err)
+		}
+		return outputWorkItems(cfg, items)
 	case "log":
 		fs := newFlagSet("work log")
 		minutes := fs.Int("minutes", 0, "minutes")

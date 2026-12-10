@@ -35,6 +35,9 @@ type Client struct {
 	conn      *grpc.ClientConn
 	workItems devv1.WorkItemServiceClient
 	workLogs  devv1.WorkLogServiceClient
+	products  devv1.ProductServiceClient
+	sprints   devv1.SprintServiceClient
+	versions  devv1.VersionServiceClient
 	tokens    TokenSource
 	org       string
 	timeout   time.Duration
@@ -63,6 +66,9 @@ func New(cfg Config) (*Client, error) {
 		conn:      conn,
 		workItems: devv1.NewWorkItemServiceClient(conn),
 		workLogs:  devv1.NewWorkLogServiceClient(conn),
+		products:  devv1.NewProductServiceClient(conn),
+		sprints:   devv1.NewSprintServiceClient(conn),
+		versions:  devv1.NewVersionServiceClient(conn),
 		tokens:    cfg.TokenSource,
 		org:       strings.TrimSpace(cfg.OrganizationCode),
 		timeout:   timeout,

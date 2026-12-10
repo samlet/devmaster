@@ -27,7 +27,7 @@ AddComment(失败原因) → ReleaseClaim → 非零退出
 
 ## 2. 参考实现
 
-`backend/cmd/agent-runner`：
+`backend/cmd/agent-runner`（使用 Go SDK `backend/client`）：
 
 ```bash
 export DEVMASTER_AGENT_TOKEN='...'
