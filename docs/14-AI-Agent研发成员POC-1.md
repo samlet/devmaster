@@ -13,6 +13,8 @@
 - 流转：agent 只能到 `IN_PROGRESS` / `IN_REVIEW`。
 - 审计：事件 / 评论 / 工时落 `actor_type` / `author_type` 与 issuer；claim/release 写事件。
 - 测试：`TestAgentClaimAndTransitionBoundary`；`make check`、`make web-check`、`tenancy-inventory` 通过。
+- 真实 agent 身份：orchard `devmaster-agent`（client_credentials + service account 加入 `saleshub-dev` Organization）已换到带 `organization` claim 的 token；`TestOrchardAgentTokenResolvesAgent` 验证 `Principal.Type=AGENT` 与 `AGENT_DEV`。
+- 客户端声明：`deploy/keycloak/orchard-devmaster-agent-client.json`。
 
 ## 1. 结论与范围
 
@@ -344,14 +346,24 @@ BFF/Web 暂不新增 agent 专用页面；工作项详情显示 `assignee_type` 
 5. **领域状态限制 + 审计列落库**（中）
 6. **验收脚本 + 真栈跑一遍**（中）
 
-POC-1 已按 1–4 落地；尚未补 `scripts/agent_poc_acceptance.py` 的全链路脚本，
-当前由 `TestAgentClaimAndTransitionBoundary` + 真库集成测试覆盖核心路径。
+POC-1 已按 1–4 落地；验收入口：
+
+```bash
+export DEVMASTER_ORCHARD_AGENT_TOKEN='...'
+export DEVMASTER_RUN_INTEGRATION=1
+export DEVMASTER_DATABASE_NAME=devmaster_test
+make agent-acceptance
+```
+
+脚本 `scripts/agent_poc_acceptance.py` 串起真实 service account token 解析、
+claim/transition 边界和 20 表 RLS 清单。
 
 ## 9. 风险与待确认
 
-- **Keycloak service account 与 Organization**：如果 service account 不能加入
-  Organization，token 可能没有 `organization` claim；POC 需要专用 agent user 或
-  在 realm 侧补 mapper。这个必须先验证，否则 agent 进不了租户解析。
+- **Keycloak service account 与 Organization**：已在本地 orchard 实测通过——
+  `devmaster-agent` 的 service account user 加入 `saleshub-dev` Organization 后，
+  client_credentials token 带 `organization={saleshub-dev:{id}}`，`TestOrchardAgentTokenResolvesAgent`
+  解析为 `Principal.Type=AGENT`。生产仍需把 service account 加入目标 Organization 并轮换 secret。
 - **工时计费**：agent 工时是否进入 PPM LABOR、是否折算成本，需要产品/财务确认；
   POC 先记录但不改变现有计费口径。
 - **审批边界**：agent 可以“提交到评审”，但不能“验证/关闭”；`VERIFIED` 仍由人。

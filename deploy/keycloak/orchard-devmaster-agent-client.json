@@ -1,0 +1,28 @@
+{
+  "comment": "devmaster AI agent 的 client_credentials 身份（本地 orchard）。service account 必须加入目标 Keycloak Organization，token 才有 organization claim；secret 仅本地开发，生产用密钥管理并轮换。",
+  "clientId": "devmaster-agent",
+  "secret": "devmaster-agent-dev-secret-2026",
+  "publicClient": false,
+  "bearerOnly": false,
+  "standardFlowEnabled": false,
+  "implicitFlowEnabled": false,
+  "directAccessGrantsEnabled": false,
+  "serviceAccountsEnabled": true,
+  "consentRequired": false,
+  "optionalClientScopes": [
+    "organization"
+  ],
+  "protocolMappers": [
+    {
+      "name": "devmaster-api-audience",
+      "protocol": "openid-connect",
+      "protocolMapper": "oidc-audience-mapper",
+      "config": {
+        "included.custom.audience": "devmaster-api",
+        "access.token.claim": "true",
+        "id.token.claim": "false",
+        "userinfo.token.claim": "false"
+      }
+    }
+  ]
+}

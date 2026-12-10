@@ -97,6 +97,9 @@ tenancy-inventory:
 saas-acceptance:
 	python3 scripts/saas_two_tenant_acceptance.py
 
+agent-acceptance:
+	python3 scripts/agent_poc_acceptance.py
+
 saas-preflight:
 	python3 scripts/saas_preflight.py
 
