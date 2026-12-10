@@ -204,6 +204,7 @@ adapter release 模板：`deploy/cloud-pivot/devmaster-shared-adapter-release.ex
 | [13 SaaS 实施证据](docs/13-SaaS实施证据.md) | 提交序列、可复跑证据、剩余外部动作 |
 | [14 AI Agent 研发成员 POC-1](docs/14-AI-Agent研发成员POC-1.md) | agent 服务身份、AGENT_DEV 角色、claim、API 与验收清单 |
 | [15 AI Agent Runner POC-2](docs/15-AI-Agent-Runner-POC-2.md) | 参考 runner：领任务、心跳、执行、评论/工时、待评审 |
+| [16 SDK 与 CLI 方案](docs/16-SDK与CLI方案.md) | Go SDK、devmaster CLI、认证、命令面、分阶段与验收 |
 
 原始需求：[docs/drafts/draft.md](docs/drafts/draft.md) ·
 参考：[docs/drafts/jira-like-system-draft.md](docs/drafts/jira-like-system-draft.md)

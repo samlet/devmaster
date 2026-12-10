@@ -1,0 +1,408 @@
+# 16 SDK 与 CLI 方案
+
+- 日期：2026-12-10
+- 状态：方案稿
+- 目标：让人类和 agent 不必手写 gRPC/grpcurl，就能安全地读写工作项、领取任务、提交进度。
+- 前置：[14 POC-1](14-AI-Agent研发成员POC-1.md)、[15 POC-2 Runner](15-AI-Agent-Runner-POC-2.md)
+
+## 1. 结论
+
+先做 **Go SDK + Go CLI**，不做多语言并行。
+
+```text
+backend/client/        Go SDK（薄封装，复用 proto 生成类型）
+backend/cmd/devmaster/ CLI（人类 + agent 共用）
+```
+
+理由：
+
+- 服务端已经是 Go + gRPC，复用 `backend/gen/go/dev/v1` 没有跨语言序列化成本；
+- agent runner 已经是 Go，先让 runner 改用 SDK，能立刻验证 SDK 是否够用；
+- CLI 和 SDK 同仓同版本，proto 变更不会出现“SDK 落后服务端”；
+- 其他语言等 API 稳定后再从 proto 生成，不先维护多套手写客户端。
+
+**非目标（P0）**：
+
+- 不做 Python/TypeScript SDK；
+- 不把 platform 租户管理 API 放进 CLI；
+- 不替代 Web BFF；CLI 直接走 gRPC；
+- 不做交互式 TUI。
+
+## 2. 目录与模块
+
+```text
+backend/
+  client/                    # Go SDK，package devmaster
+    client.go                # 连接、认证、组织、超时
+    token.go                 # TokenSource 接口与实现
+    workitems.go             # 工作项读写
+    claims.go                # claim/renew/release
+    runs.go                  # agent run
+    comments.go              # 评论
+    worklogs.go              # 工时
+    errors.go                # gRPC status → 类型化错误
+    pagination.go            # 分页 helper
+  cmd/devmaster/             # CLI
+    main.go
+    auth.go
+    work.go
+    agent.go
+    config.go
+    output.go
+deploy/keycloak/
+  orchard-devmaster-cli-client.json
+```
+
+P0 把 SDK 放在 `backend/client`，模块路径：
+
+```text
+github.com/xiaofeiwu/devmaster/backend/client
+```
+
+P2 如果出现外部 Go 消费者，再拆成独立 `sdk/go` module；现在拆模块只会让
+`gen/go` 的依赖关系更绕。
+
+## 3. SDK 设计
+
+### 3.1 入口
+
+```go
+client, err := devmaster.New(devmaster.Config{
+    Address:          "127.0.0.1:50091",
+    TokenSource:      devmaster.StaticToken(token),
+    OrganizationCode: "saleshub-dev",
+    Timeout:          10 * time.Second,
+    TLS:              nil, // 生产传 *tls.Config
+})
+```
+
+`TokenSource`：
+
+```go
+type TokenSource interface {
+    Token(ctx context.Context) (string, error)
+}
+```
+
+内置：
+
+- `StaticToken(string)`：CI / agent 环境变量；
+- `ClientCredentials{TokenURL, ClientID, ClientSecret, Scopes}`：agent 自动换 token；
+- `CachedTokenSource`：缓存到过期前 30 秒，供 CLI 使用。
+
+### 3.2 资源方法
+
+P0 只覆盖 agent 闭环需要的：
+
+```go
+// 工作项
+client.WorkItems.List(ctx, ListOptions{OnlyMine: true, Statuses: []...})
+client.WorkItems.Get(ctx, id)
+client.WorkItems.GetByKey(ctx, "AGENT-1")
+client.WorkItems.Create(ctx, CreateInput{...})
+client.WorkItems.Update(ctx, id, UpdateInput{...})
+client.WorkItems.Assign(ctx, id, AssignInput{AssigneeID, AssigneeIssuer})
+client.WorkItems.Transition(ctx, id, TransitionInput{To, Comment, ExpectedVersion})
+
+// claim
+client.Claims.Claim(ctx, id, leaseSeconds)
+client.Claims.Renew(ctx, id, leaseToken, leaseSeconds)
+client.Claims.Release(ctx, id, leaseToken)
+
+// run
+client.Runs.Start(ctx, id, leaseToken, runKey, command)
+client.Runs.Finish(ctx, runID, status, exitCode, summary)
+client.Runs.List(ctx, workItemID)
+
+// 评论 / 工时
+client.Comments.Add(ctx, workItemID, body, agentRunID)
+client.Comments.List(ctx, workItemID)
+client.WorkLogs.Log(ctx, workItemID, minutes, date, note, agentRunID)
+```
+
+P1 再加 Product/Sprint/Version/Board/Report。
+
+### 3.3 幂等与版本
+
+SDK 不隐藏 `WriteOptions`，而是提供显式 helper：
+
+```go
+opts := devmaster.WriteOptions{
+    IdempotencyKey: "agent-run:" + runID + ":comment",
+    ExpectedVersion: item.Version,
+}
+```
+
+规则：
+
+- 创建/更新/流转/评论/工时都必须带 `IdempotencyKey`；
+- `Update/Transition/Assign` 必须带 `ExpectedVersion`；
+- claim/renew/release 不需要版本，但需要 `leaseToken`；
+- SDK 不自动生成随机幂等键——随机键会让重试变成重复副作用。
+
+### 3.4 错误
+
+gRPC status 映射为：
+
+```go
+type Error struct {
+    Code    ErrorCode // UNAUTHENTICATED / PERMISSION / CONFLICT / NOT_FOUND / RETRYABLE / INVALID / INTERNAL
+    Message string
+    Retryable bool
+    FieldViolations []FieldViolation
+}
+```
+
+helper：
+
+```go
+devmaster.IsNotFound(err)
+devmaster.IsConflict(err)
+devmaster.IsPermission(err)
+devmaster.IsRetryable(err)
+```
+
+CLI 据此决定退出码与是否重试。
+
+### 3.5 组织
+
+每个请求带 metadata：
+
+```text
+x-organization-code: <alias>
+```
+
+`Config.OrganizationCode` 为空时：
+
+- token 只有一个组织：服务端自动选；
+- token 有多个组织：服务端返回 `Unauthenticated`，SDK 包装成
+  “需要 `--org` 或 `DEVMASTER_ORG`”。
+
+SDK 不猜组织。
+
+## 4. CLI 设计
+
+### 4.1 二进制
+
+```text
+devmaster
+```
+
+`dm` 作为安装时的可选短别名；代码里不维护两套命令。
+
+### 4.2 认证
+
+#### 人类：device authorization grant
+
+```bash
+devmaster auth login --issuer http://localhost:8184/realms/orchard \
+  --client-id devmaster-cli
+```
+
+流程：
+
+```text
+POST /protocol/openid-connect/auth/device
+→ 打印 verification_uri + user_code
+→ 轮询 token endpoint
+→ access/refresh token
+→ refresh token 存 OS keyring；无 keyring 时 ~/.config/devmaster/credentials.json 0600
+```
+
+`auth status` 显示 issuer/subject/组织/过期时间；`auth logout` 删除本地凭据。
+
+#### Agent / CI
+
+```bash
+# 方式 A：直接注入 access token
+export DEVMASTER_TOKEN=...
+
+# 方式 B：client credentials（推荐给长期 agent）
+export DEVMASTER_CLIENT_ID=devmaster-agent
+export DEVMASTER_CLIENT_SECRET=...
+export DEVMASTER_TOKEN_URL=http://localhost:8184/realms/orchard/protocol/openid-connect/token
+```
+
+`DEVMASTER_TOKEN` 优先；两者都没有时命令直接失败，不弹浏览器。
+
+#### 组织
+
+```bash
+devmaster --org saleshub-dev work list
+# 或
+export DEVMASTER_ORG=saleshub-dev
+```
+
+### 4.3 命令面（P0）
+
+```bash
+devmaster auth login|status|logout
+
+devmaster work list [--mine] [--status TODO,OPEN] [--json]
+devmaster work get <KEY|UUID> [--json]
+devmaster work create --product <UUID> --type TASK --title ...
+devmaster work assign <KEY> --member <issuer>|<subject>
+devmaster work transition <KEY> --to IN_REVIEW --comment ... [--version N]
+devmaster work comment <KEY> --body ...
+devmaster work log <KEY> --minutes 30 [--date 2026-12-10]
+
+devmaster agent claim <KEY> --lease 300
+devmaster agent renew <KEY> --token <lease> --lease 300
+devmaster agent release <KEY> --token <lease>
+devmaster agent run [--item <KEY>] --run-key <key> --command ...   # 包 POC-2 runner 的 SDK 版
+devmaster agent runs <KEY>
+
+devmaster version
+```
+
+P1 再加 `work search`、`sprint`、`version`、`product`。
+
+### 4.4 输出
+
+默认人类表格；`--json` 输出稳定信封：
+
+```json
+{
+  "data": { ... },
+  "meta": {
+    "org": "saleshub-dev",
+    "server": "127.0.0.1:50091",
+    "request_id": "..."
+  }
+}
+```
+
+`--quiet` 只输出 ID/KEY，便于 shell。
+
+### 4.5 退出码
+
+| 码 | 含义 |
+| --- | --- |
+| 0 | 成功 |
+| 2 | 用法错误 |
+| 3 | 未认证/凭据过期 |
+| 4 | 权限不足（角色/agent 边界） |
+| 5 | 冲突（版本/claim/幂等） |
+| 6 | 不存在 |
+| 7 | 可重试（网络/服务不可用） |
+| 1 | 其他 |
+
+agent 脚本按退出码重试，不靠解析文案。
+
+### 4.6 安全
+
+- token 不通过命令行参数传递（避免 `ps` 泄漏）；只读 env/keyring/文件；
+- 日志与错误默认脱敏，不打印 token/secret；
+- 写操作默认打印目标并要求确认；`--yes` 显式关闭（agent 脚本自己传，不默认）；
+- `--dry-run` 对 create/assign/transition 只打印请求，不发写；
+- CLI 不提供 `DONE/CLOSED` 给 agent 角色；服务端仍会拒绝；
+- 配置文件不存 secret，只存 server/issuer/client_id/org/output。
+
+## 5. Keycloak client
+
+新增 public client `devmaster-cli`：
+
+- `publicClient=true`
+- `standardFlowEnabled=false`
+- `directAccessGrantsEnabled=false`
+- `attributes."oauth2.device.authorization.grant.enabled"=true`
+- `optionalClientScopes=["organization"]`
+- audience mapper `devmaster-api`
+- 无 secret
+
+声明文件：`deploy/keycloak/orchard-devmaster-cli-client.json`。
+
+agent 继续用现有 `devmaster-agent`（client_credentials）。
+
+## 6. 配置
+
+`~/.config/devmaster/config.yaml`：
+
+```yaml
+server: 127.0.0.1:50091
+issuer: http://localhost:8184/realms/orchard
+client_id: devmaster-cli
+org: saleshub-dev
+output: table
+```
+
+环境变量优先：
+
+```text
+DEVMASTER_SERVER
+DEVMASTER_TOKEN
+DEVMASTER_ORG
+DEVMASTER_CLIENT_ID / DEVMASTER_CLIENT_SECRET / DEVMASTER_TOKEN_URL
+```
+
+## 7. 版本与兼容
+
+- SDK 跟服务端同仓同版本；proto 只做 additive 变更；
+- CLI `devmaster version` 输出：CLI 版本、git commit、proto 版本；
+- 删除/重命名 RPC 必须走 deprecation：
+  1. 新字段/RPC 并存；
+  2. 旧字段标 `deprecated`；
+  3. 至少一个 minor 版本后再删。
+- 生成物入库，SDK 不手改 `gen/go`。
+
+## 8. 测试与验收
+
+### SDK
+
+- `bufconn` 假服务端单测：组织 metadata、幂等键、版本冲突、错误映射；
+- 真栈集成：human token 建/分配，agent token claim/comment/log/transition；
+- TLS 连接测试。
+
+### CLI
+
+- golden 输出：`work list --json`、`work get`、错误退出码；
+- 假 SDK 测 `--dry-run`/`--yes`/`--json`；
+- 真栈 e2e：
+  ```text
+  devmaster auth login（或 DEVMASTER_TOKEN）
+  devmaster work create/assign
+  devmaster agent claim/run
+  devmaster work get --json
+  ```
+- 安全：token 不出现在 argv；配置文件权限 0600；日志无 secret。
+
+### 验收命令
+
+```bash
+make sdk-test
+make cli-test
+make cli-e2e        # 需要本地 server + Keycloak
+```
+
+## 9. 分阶段
+
+### P0（建议先做）
+
+- `backend/client`：连接、TokenSource、WorkItems（List/Get/GetByKey/Create/Assign/Transition）、Claims、Runs、Comments、WorkLogs、错误、分页；
+- `backend/cmd/devmaster`：auth login/status/logout、work list/get/create/assign/comment/log/transition、agent claim/renew/release/run/runs；
+- `devmaster-cli` Keycloak client 声明；
+- 单测 + 本地 e2e；
+- `agent-runner` 改用 SDK（验证 SDK 不是摆设）。
+
+### P1
+
+- work search、product/sprint/version；
+- keyring、refresh token 自动续期；
+- `--json` 全命令、`--dry-run`、退出码；
+- goreleaser：darwin/linux amd64/arm64。
+
+### P2
+
+- 独立 `sdk/go` module（外部消费者）；
+- 从 proto 生成 Python/TypeScript 客户端（如确有需求）；
+- CLI 插件机制（租户/运维命令）。
+
+## 10. 风险
+
+| 风险 | 处理 |
+| --- | --- |
+| SDK 直接暴露 proto 类型，后续字段变化影响调用方 | P0 接受；P1 再评估是否加稳定 DTO |
+| device grant 在 Keycloak 版本/客户端配置上不可用 | 先本地实测；失败则退化为 authorization code + localhost 回调 |
+| keyring 在 CI/容器不可用 | 自动回退 0600 文件；agent 用 env token |
+| CLI 误操作 | 默认确认 + `--dry-run`；agent 角色服务端已限权 |
+| SDK 与服务端版本漂移 | 同仓同版本；`version` 打印 proto 版本 |
