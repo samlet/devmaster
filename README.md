@@ -213,7 +213,7 @@ adapter release 模板：`deploy/cloud-pivot/devmaster-shared-adapter-release.ex
 | [15 AI Agent Runner POC-2](docs/15-AI-Agent-Runner-POC-2.md) | 参考 runner：领任务、心跳、执行、评论/工时、待评审 |
 | [16 SDK 与 CLI 方案](docs/16-SDK与CLI方案.md) | Go SDK、devmaster CLI、认证、命令面、分阶段与验收 |
 | [17 机器接入面](docs/17-机器接入面.md) | pump 写、graph-gateway 读、幂等与 UNKNOWN、验收边界 |
-| [18 商会维度](docs/18-商会维度.md) | 企业身份与准入绑定：两个引用、全有全无、已知缺口 |
+| [18 商会维度](docs/18-商会维度.md) | 企业身份、绑定与只读诊断：两个引用、四态、为何不拦写 |
 
 原始需求：[docs/drafts/draft.md](docs/drafts/draft.md) ·
 参考：[docs/drafts/jira-like-system-draft.md](docs/drafts/jira-like-system-draft.md)

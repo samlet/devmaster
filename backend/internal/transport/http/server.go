@@ -30,6 +30,7 @@ import (
 	boardapp "github.com/xiaofeiwu/devmaster/backend/internal/board/application"
 	giteaapp "github.com/xiaofeiwu/devmaster/backend/internal/gitea/application"
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/apperr"
+	"github.com/xiaofeiwu/devmaster/backend/internal/platform/chamber"
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/observability"
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/tenant"
 	"github.com/xiaofeiwu/devmaster/backend/internal/product/application"
@@ -137,8 +138,17 @@ type ConsoleDeps struct {
 	WorkLogs  WorkLogStore
 	Subjects  SubjectResolver
 	// Tenants 是登录/切换组织用的控制面读取器；未接入时 auth context 返回 503。
-	Tenants   *tenant.Store
+	Tenants *tenant.Store
+	// Chamber 是商会部署登记诊断客户端；未接入时 /api/chamber/registration 返回 503。
+	// 它是**只读诊断**，永远不参与任何写操作的门（docs/18 §5）。
+	Chamber   ChamberDiagnoser
 	BFFSecret string
+}
+
+// ChamberDiagnoser 回答"本租户在商会的部署登记还有效吗"。
+// 三态（有效/无效/未知）由实现给出；未知不能被当成无效。
+type ChamberDiagnoser interface {
+	CheckDeployment(ctx context.Context, organizationRef, memberRef, deploymentRef string) (chamber.Verdict, error)
 }
 
 type ReportReader interface {
@@ -168,6 +178,7 @@ type Server struct {
 	versionsW   VersionWriter
 	subjects    SubjectResolver
 	tenants     *tenant.Store
+	chamber     ChamberDiagnoser
 	bffSecret   string
 	reports     ReportReader
 	gitea       GiteaInbound
@@ -196,6 +207,7 @@ func NewServer(products ProductReader, workItems WorkItemReader, sprints SprintR
 		versionsW:             console.Versions,
 		subjects:              console.Subjects,
 		tenants:               console.Tenants,
+		chamber:               console.Chamber,
 		bffSecret:             console.BFFSecret,
 		reports:               reports,
 		gitea:                 giteaInbound,
@@ -215,6 +227,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/auth/context", s.handleAuthContext)
 	mux.HandleFunc("/api/products", s.handleProducts)
 	mux.HandleFunc("GET /api/members", s.handleMembers)
+	mux.HandleFunc("GET /api/chamber/registration", s.handleChamberRegistration)
 	mux.HandleFunc("/api/work-items", s.handleWorkItems)
 	mux.HandleFunc("POST /api/work-items", s.handleCreateWorkItem)
 	mux.HandleFunc("GET /api/work-items/{key}", s.handleWorkItemDetail)
@@ -738,6 +751,71 @@ func (s *Server) handleMembers(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"members": out})
+}
+
+// handleChamberRegistration 是商会部署登记的**只读诊断**。
+//
+// 它读本租户的两条绑定（商会组织引用 + 会员企业码），再问 Chamber 这个部署
+// 登记是否仍然有效。三态原样透出（VALID / INVALID / UNKNOWN），前端据此显示
+// 横幅。刻意不参与任何写操作：登记失效是可见的告警，不是 devmaster 的
+// 可用性依赖（docs/18 §5，chamber 红线 7）。
+func (s *Server) handleChamberRegistration(w http.ResponseWriter, r *http.Request) {
+	if s.chamber == nil || s.tenants == nil {
+		http.Error(w, "chamber diagnostics are not configured", http.StatusServiceUnavailable)
+		return
+	}
+	organizationID, err := s.organizationFrom(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	refs, err := s.tenants.ChamberBinding(r.Context(), organizationID)
+	if errors.Is(err, tenant.ErrNotFound) {
+		// 未绑定不是错误：本租户根本没接商会，前端显示"未绑定"即可。
+		writeJSONBody(w, http.StatusOK, map[string]any{
+			"state":  "UNBOUND",
+			"reason": "this organization has no chamber binding",
+		})
+		return
+	}
+	if err != nil {
+		s.logger.Error("load chamber binding failed", slog.String("error", err.Error()))
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	// deploymentRef 由本仓的租户 id 派生：与 chamber 侧登记的
+	// devmaster://org/<organizations.id> 同形（docs/18 §1）。
+	verdict, err := s.chamber.CheckDeployment(r.Context(), refs.OrganizationRef, refs.MemberRef,
+		"devmaster://org/"+organizationID.String())
+	if err != nil {
+		// 调用方侧错误（ctx 取消等）；Chamber 侧失败已在 verdict 里归为 UNKNOWN。
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	body := map[string]any{
+		"state":                  verdict.State,
+		"reason":                 verdict.Reason,
+		"chamberOrganizationRef": refs.OrganizationRef,
+		"memberRef":              refs.MemberRef,
+		"deploymentRef":          "devmaster://org/" + organizationID.String(),
+		"checkedAt":              verdict.CheckedAt.Format(time.RFC3339),
+	}
+	if verdict.MembershipRef != "" {
+		body["membershipRef"] = verdict.MembershipRef
+	}
+	if verdict.QualificationRef != "" {
+		body["qualificationRef"] = verdict.QualificationRef
+	}
+	if verdict.ValidUntil != nil {
+		body["validUntil"] = verdict.ValidUntil.Format(time.RFC3339)
+	}
+	writeJSONBody(w, http.StatusOK, body)
+}
+
+func writeJSONBody(w http.ResponseWriter, status int, body map[string]any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(body)
 }
 
 func (s *Server) handleWorkItems(w http.ResponseWriter, r *http.Request) {

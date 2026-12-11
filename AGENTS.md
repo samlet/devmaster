@@ -118,9 +118,19 @@ make saas-preflight         # 上线前检查（迁移/RLS/角色/issuer/platfor
   uuid、不据此推导权限。
 - **不复制** Chamber 的会员状态/资质/信用，也不把商会塞进 `organization_id` 轴
   （那是数据所有权，21 张表 FORCE RLS 的谓词）。
-- 今天**只记录绑定，没有准入调用**；`organization_external_refs` 主键
-  `(organization_id, system)` 也意味着**一个租户只能绑一个商会**。两个缺口都在
-  docs/18 §5 里如实登记，别当已闭环。
+- **诊断不拦写**：`/api/chamber/registration` 只读，返回 `VALID` / `INVALID` /
+  `UNKNOWN` / `UNBOUND` 四态。`INVALID` 与 `UNKNOWN` 不能归并——前者找人，后者查网。
+  **没有任何写路径读这个结论**：企业内研发不该因商会状态停摆，商会也不能成为本仓
+  的可用性依赖（chamber 红线 7）。
+- 用的是 Chamber 的**窄** RPC `EvaluateDeploymentIdentity`，不是
+  `EvaluateProviderAdmission`（后者要 Cloud Pivot 租户、CERTIFIED 能力认证、行业标准
+  与信用门槛，是"派单"语义）。
+- 桩在 `backend/internal/platform/chamber/chamberv1/`，是只声明一个方法的**手工窄桩**，
+  生成自 chamber `5434627`。chamber 改签名时要重新生成；不一致会以 `Unimplemented`
+  在第一次调用时暴露。
+- 仍未做：反向登记（开户不会自动去 Chamber 提交资质）、多商会
+  （`organization_external_refs` 主键 `(organization_id, system)` 限死一个）。
+  两个缺口都在 docs/18 §6 登记。
 
 ## 6. 已知的坑（踩过的）
 

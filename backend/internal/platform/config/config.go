@@ -37,6 +37,7 @@ type Config struct {
 	Artifact     ArtifactConfig        `yaml:"artifact"`
 	Platform     PlatformConfig        `yaml:"platform"`
 	Subjects     SubjectRegistryConfig `yaml:"subject_registry"`
+	Chamber      ChamberConfig         `yaml:"chamber"`
 	Integrations IntegrationConfig     `yaml:"integrations"`
 	// Suite 是套件（suite/）契约生产配置（当前 = C-C 劳务双发）。
 	Suite SuiteConfig `yaml:"suite"`
@@ -243,6 +244,25 @@ type SubjectRegistryConfig struct {
 	Timeout      time.Duration `yaml:"timeout"`
 }
 
+// ChamberConfig 是商会协作网络（chamber）的诊断接入参数。
+//
+// 这是**旁路**配置：未配置时商会诊断整体关闭，业务照常。配置了但配不全会让
+// New 直接报错，而不是每次诊断都静默给出"未知"——半配比不配更难排查。
+//
+// TenantID 是 chamber 侧的租户 UUID（Cloud Pivot 开户回执里的产品租户），
+// 会作为 x-expected-tenant-id 发出去供服务端核对凭据绑定；它不是本仓的
+// organizations.id。
+type ChamberConfig struct {
+	Enabled      bool          `yaml:"enabled"`
+	Address      string        `yaml:"address"`
+	TokenURL     string        `yaml:"token_url"`
+	ClientID     string        `yaml:"client_id"`
+	ClientSecret string        `yaml:"client_secret"`
+	TenantID     string        `yaml:"tenant_id"`
+	Timeout      time.Duration `yaml:"timeout"`
+	TLS          bool          `yaml:"tls"`
+}
+
 type IntegrationConfig struct {
 	// BFFSharedSecret 是 Next.js BFF 的签名密钥。M0 的只读控制台面不经过它，
 	// 但保留配置位，M1 接入写操作时不再改配置结构。
@@ -428,6 +448,14 @@ func applyEnv(cfg *Config) error {
 	setBool(&cfg.Subjects.Enabled, "DEVMASTER_SUBJECT_REGISTRY_ENABLED")
 	setString(&cfg.Subjects.Address, "DEVMASTER_SUBJECT_REGISTRY_ADDRESS")
 	setString(&cfg.Subjects.ServiceToken, "DEVMASTER_SUBJECT_REGISTRY_TOKEN")
+	setBool(&cfg.Chamber.Enabled, "DEVMASTER_CHAMBER_ENABLED")
+	setString(&cfg.Chamber.Address, "DEVMASTER_CHAMBER_ADDRESS")
+	setString(&cfg.Chamber.TokenURL, "DEVMASTER_CHAMBER_TOKEN_URL")
+	setString(&cfg.Chamber.ClientID, "DEVMASTER_CHAMBER_CLIENT_ID")
+	setString(&cfg.Chamber.ClientSecret, "DEVMASTER_CHAMBER_CLIENT_SECRET")
+	setString(&cfg.Chamber.TenantID, "DEVMASTER_CHAMBER_TENANT_ID")
+	setDuration(&cfg.Chamber.Timeout, "DEVMASTER_CHAMBER_TIMEOUT")
+	setBool(&cfg.Chamber.TLS, "DEVMASTER_CHAMBER_TLS")
 	return nil
 }
 
