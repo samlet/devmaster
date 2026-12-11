@@ -21,3 +21,4 @@ backend/configs/local.yaml
 web/.env.local
 /.idea/
 .runtime/
+/.zcode/
