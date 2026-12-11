@@ -35,6 +35,10 @@ import (
 // 拼错会在第一次调用时拿到 DENIED（"没有该资质"），所以只在这里定义一次。
 const DeploymentCodeDevmaster = "DEVMASTER-ORG"
 
+// DeploymentScope 是 Chamber 侧为这个诊断开的独立窄 scope。必须在换令牌时
+// 显式请求——它挂在 optional scope 上，不请求就是空 scope。
+const DeploymentScope = "deployment:read"
+
 // State 是诊断结论。刻意只有三态：有效 / 无效 / 未知（问不到）。
 //
 // 之所以把"未知"单独列出来而不是并入 Invalid：运维看到"商会登记已撤销"和
@@ -96,6 +100,10 @@ func New(ctx context.Context, cfg config.ChamberConfig, dialOptions ...grpc.Dial
 		ClientID:     cfg.ClientID,
 		ClientSecret: cfg.ClientSecret,
 		TokenURL:     cfg.TokenURL,
+		// scope 必须显式请求：chamber 侧 deployment:read 挂在 optional scope 上，
+		// 不请求就只有空 scope，服务端按"scope 不许可"拒绝（PermissionDenied）。
+		// 少了这一行，客户端能拿到令牌但每个请求都被拒。
+		Scopes: []string{DeploymentScope},
 	}
 	tokens := credentials.TokenSource(ctx)
 	timeout := cfg.Timeout

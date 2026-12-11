@@ -3,6 +3,9 @@ package chamber_test
 import (
 	"context"
 	"net"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"testing"
 	"time"
 
@@ -194,6 +197,45 @@ func TestCheckDeploymentRejectsEmptyInput(t *testing.T) {
 		if _, err := h.client.CheckDeployment(t.Context(), c.org, c.member, c.deployment); err == nil {
 			t.Fatalf("empty input %+v was accepted", c)
 		}
+	}
+}
+
+// 换令牌时必须显式请求 deployment:read。
+//
+// 这个用例是补一个真栈才暴露的缺陷：chamber 把 deployment:read 挂在 optional
+// scope 上，oauth2 不请求就拿到空 scope 的令牌，服务端按"scope 不许可"拒绝。
+// bufconn 用例注入静态令牌源，绕过了换令牌这一步，所以那里测不出来。
+func TestNewRequestsDeploymentScope(t *testing.T) {
+	var form url.Values
+	tokenServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := r.ParseForm(); err != nil {
+			t.Errorf("parse token form: %v", err)
+		}
+		form = r.PostForm
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"access_token":"live-token","token_type":"Bearer","expires_in":300}`))
+	}))
+	defer tokenServer.Close()
+
+	client, err := chamber.New(t.Context(), config.ChamberConfig{
+		Enabled: true, Address: "127.0.0.1:1", TokenURL: tokenServer.URL,
+		ClientID: "devmaster-deployment-read", ClientSecret: "secret",
+		TenantID: "11111111-1111-4111-8111-111111111111",
+	})
+	if err != nil {
+		t.Fatalf("new client: %v", err)
+	}
+	defer client.Close()
+
+	// 触发一次换令牌：连不上 gRPC 没关系，断言只看令牌请求本身。
+	_, _ = client.CheckDeployment(t.Context(), "chamber:prod:x", "ACME", "devmaster://org/u1")
+
+	if got := form.Get("grant_type"); got != "client_credentials" {
+		t.Fatalf("grant_type = %q, want client_credentials", got)
+	}
+	if got := form.Get("scope"); got != chamber.DeploymentScope {
+		t.Fatalf("scope = %q, want %q; without it chamber returns an empty-scope token and rejects every call",
+			got, chamber.DeploymentScope)
 	}
 }
 
