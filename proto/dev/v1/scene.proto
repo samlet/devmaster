@@ -1,0 +1,51 @@
+syntax = "proto3";
+
+package dev.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/xiaofeiwu/devmaster/backend/gen/go/dev/v1;devv1";
+
+message GetProjectEngineeringRequest {
+  // project_code 是 PPM 项目编号，取自工作项与工时上的 project_code。
+  string project_code = 1;
+}
+
+message EngineeringCount {
+  // key 是 devmaster 词表的原词（如 IN_PROGRESS / BUG / MAJOR），不改写。
+  string key = 1;
+  int32 count = 2;
+}
+
+message EngineeringMinutes {
+  // key 是产品编码（如 HOSP）或职级编码（如 P5）。
+  string key = 1;
+  int32 entries = 2;
+  int64 minutes = 3;
+}
+
+// GetProjectEngineeringResponse 是一个项目的研发执行聚合。
+//
+// 投影在源侧生成，只有计数与分钟数：不出工作项标题、描述、人员标识和内部 UUID。
+// 组织内没有任何带该项目编号的工作项与工时时返回 NOT_FOUND。
+message GetProjectEngineeringResponse {
+  string project_code = 1;
+  google.protobuf.Timestamp observed_at = 2;
+  int32 item_total = 3;
+  repeated EngineeringCount items_by_status = 4;
+  repeated EngineeringCount items_by_type = 5;
+  // open_bugs_by_severity 统计未到终态的缺陷；终态口径与团队负载报表一致。
+  repeated EngineeringCount open_bugs_by_severity = 6;
+  int32 work_log_entries = 7;
+  int64 work_log_minutes = 8;
+  repeated EngineeringMinutes work_logs_by_product = 9;
+  repeated EngineeringMinutes work_logs_by_grade = 10;
+}
+
+// EngineeringSceneService 是给 Business Graph Gateway 用的只读场景面。
+//
+// 调用方转发其登录人员令牌，这里按该人员**当下**的组织成员关系逐请求复核；
+// 可见范围是该组织，与控制台的读权限相同。
+service EngineeringSceneService {
+  rpc GetProjectEngineering(GetProjectEngineeringRequest) returns (GetProjectEngineeringResponse);
+}

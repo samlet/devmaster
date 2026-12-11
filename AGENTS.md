@@ -88,7 +88,22 @@ make saas-preflight         # 上线前检查（迁移/RLS/角色/issuer/platfor
 
 改 `proto/dev/v1/*.proto` → `make proto` → 生成物入库。不要手改 `gen/go`。
 
-## 5. 已知的坑（踩过的）
+## 5. 机器接入面（2026-12-11 起）
+
+本仓有两条给外部组件的接入面，细则见 [docs/17](docs/17-机器接入面.md)：
+
+- **写**：pump 的目标 `devmaster/work-item` 调契约形 CLI（`operations` /
+  `submit` / `status`），身份是**操作者本人的会话**。不新开机器写身份——
+  `AGENT_DEV` 建不了工作项，伪造 HUMAN 机器主体会让审计分不清人。
+- **读**：Business Graph Gateway 转发 `graph-ui` 人员令牌读
+  `EngineeringSceneService`。`auth.client_allowlists` 按 `azp` 只放开这一个
+  只读 RPC；验签只认 `aud`，所以白名单是"读场景的会话不能写"的唯一保证。
+
+新增 op / 新场景时：op 只进 `cmd/devmaster/intent.go` 的 `opRegistry`；
+新 RPC 必须登记 `MethodRules`（覆盖率测试盯着）；新增只读接入方先问
+"要不要进 client_allowlists"。
+
+## 6. 已知的坑（踩过的）
 
 | 坑 | 表现 | 处理 |
 |---|---|---|
@@ -98,15 +113,17 @@ make saas-preflight         # 上线前检查（迁移/RLS/角色/issuer/platfor
 | `go run` / `pnpm` 派生子进程 | 杀父进程后端口仍被占 | 先 `pkill -P <pid>` 再杀父（`dev-stack.sh` 已处理） |
 | 造数据用错产品 | HOSP 已有 ACTIVE 冲刺，用它验证「开始新冲刺」必然撞唯一约束 | 验证脚本要选没有 active 冲刺的产品 |
 | dev 与 build 混跑 | `next dev` 在跑时执行 `next build`，两者写同一个 `.next`，互相覆盖 chunk，报 `Cannot find module './574.js'` | `make down` → `rm -rf web/.next` → `make up`；`make web-build` 已加端口检查会直接拒绝 |
+| 幂等记录与业务写不同事务 | 客户端超时落在业务提交之后会丢记录，同键重提再写一次（2026-12-11 修：落记录脱离请求取消） | 并发同键与"提交后崩溃"仍可双写；彻底修需把记录并入业务事务（docs/17 §2.3） |
+| 新建库起不来：runtime role can CREATE in public | schema 权限是每库一份，迁移只跑一次 | `grant-runtime.sql` 已补 `REVOKE CREATE`；新库跑完迁移后重跑它 |
 
-## 6. 提交约定
+## 7. 提交约定
 
 - Conventional Commits 前缀 + 中文正文；正文说清**为什么**，不只是改了什么。
 - 提交前跑 `make check`（后端）+ `make web-check`（前端）。
 - 一次提交一个主题。跨仓改动（devmaster + artifact + subject-registry）各自提交，
   在提交信息里互相引用 hash。
 
-## 7. 跨仓依赖
+## 8. 跨仓依赖
 
 `backend/go.mod` 有两个本地 replace：
 
@@ -118,7 +135,7 @@ github.com/xiaofeiwu/subject-registry  => ../../../portals/subject-registry
 **克隆时需把 artifact 放在 devmaster 同级、subject-registry 放在 `~/portals/` 下**，
 否则 `go build` 直接失败。这是有意的：两个仓的契约就是编译期依赖，不该靠复制粘贴同步。
 
-## 8. 验收口径
+## 9. 验收口径
 
 「测试绿」不等于「能用」。这个项目的历次 bug 都在**真栈**里才暴露：
 

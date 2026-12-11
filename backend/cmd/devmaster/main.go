@@ -77,6 +77,8 @@ func run(args []string) int {
 		return runSprint(ctx, cfg, args[1:])
 	case "versions":
 		return runVersion(ctx, cfg, args[1:])
+	case "operations", "submit", "status":
+		return runContractCommand(ctx, cfg, args)
 	case "version":
 		fmt.Printf("devmaster %s (%s)\n", cliVersion, cliCommit)
 		return 0
@@ -101,6 +103,9 @@ func printUsage() {
   sprint list --product UUID
   versions list --product UUID
   agent claim|renew|release|runs|run
+  operations                        列出契约形写操作
+  submit --op OP --file F --key K   确认门不带 --yes（退出 6，零请求零凭据）
+  status --op OP --key K            按幂等键回查一次写
   version
 
 认证:

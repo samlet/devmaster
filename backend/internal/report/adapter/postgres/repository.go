@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	boarddomain "github.com/xiaofeiwu/devmaster/backend/internal/board/domain"
+	"github.com/xiaofeiwu/devmaster/backend/internal/platform/apperr"
 	"github.com/xiaofeiwu/devmaster/backend/internal/platform/database"
 	"github.com/xiaofeiwu/devmaster/backend/internal/report/application"
 	workitemdomain "github.com/xiaofeiwu/devmaster/backend/internal/workitem/domain"
@@ -417,4 +418,127 @@ func (r *Repository) UpsertSnapshot(ctx context.Context, organizationID, product
 		}
 		return nil
 	})
+}
+
+// openBugs 是"未到终态"的缺陷口径，与团队负载报表的 open 集合一致。
+const openBugs = `('BACKLOG','TODO','OPEN','IN_PROGRESS','IN_REVIEW','RESOLVED','VERIFIED','REOPENED')`
+
+// ProjectEngineering 在一个组织内按项目编号聚合研发执行事实。
+//
+// 三条查询各自只读一张表/一个 join，都走 (organization_id, project_code) 索引；
+// 分配置桶在 Go 侧做：SQL 只出原词与计数，不在数据库里做词表映射（词表是领域常量）。
+// 组织内既没有带该项目编号的工作项、也没有工时时返回 apperr.NotFound——对外统一"不可见"。
+func (r *Repository) ProjectEngineering(ctx context.Context, organizationID uuid.UUID, projectCode string) (*application.ProjectEngineering, error) {
+	out := &application.ProjectEngineering{ProjectCode: projectCode}
+	found := false
+	err := r.db.InOrgTx(ctx, organizationID, func(tx *sql.Tx) error {
+		if err := tx.QueryRowContext(ctx, `
+			SELECT count(*) FROM work_items
+			 WHERE organization_id = $1 AND project_code = $2`,
+			organizationID, projectCode).Scan(&out.ItemsTotal); err != nil {
+			return fmt.Errorf("project engineering: count items: %w", err)
+		}
+		if out.ItemsTotal > 0 {
+			found = true
+		}
+		if err := fillCounts(ctx, tx, `
+			SELECT status, count(*) FROM work_items
+			 WHERE organization_id = $1 AND project_code = $2
+			 GROUP BY status ORDER BY status`,
+			organizationID, projectCode, &out.ItemsByStatus); err != nil {
+			return err
+		}
+		if err := fillCounts(ctx, tx, `
+			SELECT type, count(*) FROM work_items
+			 WHERE organization_id = $1 AND project_code = $2
+			 GROUP BY type ORDER BY type`,
+			organizationID, projectCode, &out.ItemsByType); err != nil {
+			return err
+		}
+		if err := fillCounts(ctx, tx, `
+			SELECT severity, count(*) FROM work_items
+			 WHERE organization_id = $1 AND project_code = $2
+			   AND type = 'BUG' AND severity IS NOT NULL
+			   AND status IN `+openBugs+`
+			 GROUP BY severity ORDER BY severity`,
+			organizationID, projectCode, &out.OpenBugsBySeverity); err != nil {
+			return err
+		}
+
+		nilKey := "UNSPECIFIED"
+		if err := fillMinutes(ctx, tx, `
+			SELECT coalesce(nullif(btrim(p.key), ''), '`+nilKey+`'), count(*), coalesce(sum(l.minutes), 0)
+			  FROM work_logs l
+			  JOIN work_items w ON w.organization_id = l.organization_id AND w.id = l.work_item_id
+			  LEFT JOIN products p ON p.organization_id = w.organization_id AND p.id = w.product_id
+			 WHERE l.organization_id = $1 AND l.project_code = $2
+			 GROUP BY 1 ORDER BY 1`,
+			organizationID, projectCode, &out.WorkLogEntries, &out.WorkLogMinutes, &out.WorkLogsByProduct); err != nil {
+			return err
+		}
+		if out.WorkLogEntries > 0 {
+			found = true
+		}
+		if err := fillMinutes(ctx, tx, `
+			SELECT coalesce(nullif(btrim(grade_code), ''), '`+nilKey+`'), count(*), coalesce(sum(minutes), 0)
+			  FROM work_logs
+			 WHERE organization_id = $1 AND project_code = $2
+			 GROUP BY 1 ORDER BY 1`,
+			organizationID, projectCode, &out.WorkLogEntries, &out.WorkLogMinutes, &out.WorkLogsByGrade); err != nil {
+			return err
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, apperr.NotFound(fmt.Sprintf("project %s has no engineering activity in this organization", projectCode))
+	}
+	return out, nil
+}
+
+// fillCounts 按词表原词分桶。
+func fillCounts(ctx context.Context, tx *sql.Tx, query string, organizationID uuid.UUID, projectCode string, target *[]application.Count) error {
+	rows, err := tx.QueryContext(ctx, query, organizationID, projectCode)
+	if err != nil {
+		return fmt.Errorf("project engineering: counts: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var item application.Count
+		if err := rows.Scan(&item.Key, &item.Count); err != nil {
+			return err
+		}
+		*target = append(*target, item)
+	}
+	return rows.Err()
+}
+
+// fillMinutes 按产品/职级分桶。两个查询各扫一遍工时，合计（entries/minutes）
+// 取第二遍的结果覆盖第一遍：两遍的分组口径不同，但总量相同。
+func fillMinutes(ctx context.Context, tx *sql.Tx, query string, organizationID uuid.UUID, projectCode string, entries *int, minutes *int64, target *[]application.Minutes) error {
+	rows, err := tx.QueryContext(ctx, query, organizationID, projectCode)
+	if err != nil {
+		return fmt.Errorf("project engineering: minutes: %w", err)
+	}
+	defer rows.Close()
+	var (
+		totalEntries int
+		totalMinutes int64
+	)
+	for rows.Next() {
+		var item application.Minutes
+		if err := rows.Scan(&item.Key, &item.Entries, &item.Minutes); err != nil {
+			return err
+		}
+		totalEntries += item.Entries
+		totalMinutes += item.Minutes
+		*target = append(*target, item)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	*entries, *minutes = totalEntries, totalMinutes
+	return nil
 }

@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	devv1 "github.com/xiaofeiwu/devmaster/backend/gen/go/dev/v1"
+	workitemdomain "github.com/xiaofeiwu/devmaster/backend/internal/workitem/domain"
 )
 
 type ListOptions struct {
@@ -261,4 +262,46 @@ func parsePriority(raw string) (devv1.Priority, error) {
 			fmt.Errorf("devmaster: unknown priority %q", raw)
 	}
 	return devv1.Priority(value), nil
+}
+
+// WorkItemTypeProto 把领域类型映射成 proto 枚举；未知值返回 UNSPECIFIED。
+func WorkItemTypeProto(itemType workitemdomain.Type) devv1.WorkItemType {
+	switch itemType {
+	case workitemdomain.TypeEpic:
+		return devv1.WorkItemType_WORK_ITEM_TYPE_EPIC
+	case workitemdomain.TypeStory:
+		return devv1.WorkItemType_WORK_ITEM_TYPE_STORY
+	case workitemdomain.TypeTask:
+		return devv1.WorkItemType_WORK_ITEM_TYPE_TASK
+	case workitemdomain.TypeBug:
+		return devv1.WorkItemType_WORK_ITEM_TYPE_BUG
+	case workitemdomain.TypeSubtask:
+		return devv1.WorkItemType_WORK_ITEM_TYPE_SUBTASK
+	}
+	return devv1.WorkItemType_WORK_ITEM_TYPE_UNSPECIFIED
+}
+
+// PriorityProto 把 0..3 映射成 P0..P3；越界返回 UNSPECIFIED。
+func PriorityProto(priority int) devv1.Priority {
+	if priority < 0 || priority > 3 {
+		return devv1.Priority_PRIORITY_UNSPECIFIED
+	}
+	return devv1.Priority(devv1.Priority_PRIORITY_P0 + devv1.Priority(priority))
+}
+
+// SeverityProto 把领域严重度映射成 proto 枚举；未知值返回 UNSPECIFIED。
+func SeverityProto(severity workitemdomain.Severity) devv1.Severity {
+	switch severity {
+	case workitemdomain.SeverityBlocker:
+		return devv1.Severity_SEVERITY_BLOCKER
+	case workitemdomain.SeverityCritical:
+		return devv1.Severity_SEVERITY_CRITICAL
+	case workitemdomain.SeverityMajor:
+		return devv1.Severity_SEVERITY_MAJOR
+	case workitemdomain.SeverityMinor:
+		return devv1.Severity_SEVERITY_MINOR
+	case workitemdomain.SeverityTrivial:
+		return devv1.Severity_SEVERITY_TRIVIAL
+	}
+	return devv1.Severity_SEVERITY_UNSPECIFIED
 }

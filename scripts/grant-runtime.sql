@@ -6,6 +6,11 @@
 -- 删掉一条投递/接收记录等于抹掉"曾经发生过"的证据。
 
 GRANT USAGE ON SCHEMA public TO devmaster_app;
+-- 运行时角色不得在 public 建对象：VerifyRuntimeRole 会据此拒绝启动。
+-- 0012 迁移做过一次，但 schema 权限是每库一份、迁移只跑一次；新建库后
+-- 重新 grant 时这里必须再收一遍，否则新库的 server 起不来。
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+REVOKE CREATE ON SCHEMA public FROM devmaster_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO devmaster_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO devmaster_app;
 

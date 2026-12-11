@@ -5,6 +5,7 @@
 package config
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -112,6 +113,11 @@ type AuthConfig struct {
 	DemoSubject        string             `yaml:"demo_subject"`
 	DemoOrganizationID string             `yaml:"demo_organization_id"`
 	DemoRoles          []string           `yaml:"demo_roles"`
+	// ClientAllowlists 按客户端（token 的 azp）限定可调方法的全集：名单内的客户端
+	// 只能调列出的方法，不在名单的客户端不受影响。给只读接入方用——例如 Business
+	// Graph Gateway 的 graph-ui，它的人员令牌带 devmaster 受众，但不该因此能调业务
+	// 读写 RPC。环境变量 DEVMASTER_AUTH_CLIENT_ALLOWLISTS 接受同形状的 JSON。
+	ClientAllowlists map[string][]string `yaml:"client_allowlists"`
 }
 
 // EffectiveIssuers 返回实际生效的签发方列表；单 issuer 配置视为 legacy。
@@ -354,14 +360,16 @@ func Load(path string) (Config, error) {
 			return Config{}, fmt.Errorf("parse config %s: %w", path, err)
 		}
 	}
-	applyEnv(&cfg)
+	if err := applyEnv(&cfg); err != nil {
+		return Config{}, err
+	}
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err
 	}
 	return cfg, nil
 }
 
-func applyEnv(cfg *Config) {
+func applyEnv(cfg *Config) error {
 	setString(&cfg.Environment, "DEVMASTER_ENV")
 	setString(&cfg.Server.GRPCAddress, "DEVMASTER_GRPC_ADDRESS")
 	setString(&cfg.Server.HTTPAddress, "DEVMASTER_HTTP_ADDRESS")
@@ -396,6 +404,13 @@ func applyEnv(cfg *Config) {
 	setBool(&cfg.Auth.Enabled, "DEVMASTER_AUTH_ENABLED")
 	setString(&cfg.Auth.Issuer, "DEVMASTER_AUTH_ISSUER")
 	setString(&cfg.Auth.Audience, "DEVMASTER_AUTH_AUDIENCE")
+	if raw := strings.TrimSpace(os.Getenv("DEVMASTER_AUTH_CLIENT_ALLOWLISTS")); raw != "" {
+		var allowlists map[string][]string
+		if err := json.Unmarshal([]byte(raw), &allowlists); err != nil {
+			return fmt.Errorf("DEVMASTER_AUTH_CLIENT_ALLOWLISTS must be a JSON object of client id to methods: %w", err)
+		}
+		cfg.Auth.ClientAllowlists = allowlists
+	}
 	setBool(&cfg.Artifact.Enabled, "DEVMASTER_ARTIFACT_ENABLED")
 	setString(&cfg.Artifact.Address, "DEVMASTER_ARTIFACT_ADDRESS")
 	setString(&cfg.Artifact.Issuer, "DEVMASTER_ARTIFACT_ISSUER")
@@ -413,6 +428,7 @@ func applyEnv(cfg *Config) {
 	setBool(&cfg.Subjects.Enabled, "DEVMASTER_SUBJECT_REGISTRY_ENABLED")
 	setString(&cfg.Subjects.Address, "DEVMASTER_SUBJECT_REGISTRY_ADDRESS")
 	setString(&cfg.Subjects.ServiceToken, "DEVMASTER_SUBJECT_REGISTRY_TOKEN")
+	return nil
 }
 
 // Validate 是"生产拒启"的唯一入口。

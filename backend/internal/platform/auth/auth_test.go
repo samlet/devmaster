@@ -26,6 +26,8 @@ var serviceDescs = []grpc.ServiceDesc{
 	devv1.WorkLogService_ServiceDesc,
 	devv1.VersionRegistryService_ServiceDesc,
 	devv1.SystemService_ServiceDesc,
+	devv1.IdempotencyService_ServiceDesc,
+	devv1.EngineeringSceneService_ServiceDesc,
 }
 
 // TestMethodRulesCoverEveryRPC 守住 fail-closed 矩阵的完整性。
@@ -238,5 +240,75 @@ func TestSuspendedTenantIsReadOnly(t *testing.T) {
 		})
 	if err != nil || !called {
 		t.Fatalf("SUSPENDED 读操作应放行，err=%v called=%v", err, called)
+	}
+}
+
+func TestNewRejectsUnknownMethodsInClientAllowlists(t *testing.T) {
+	_, err := New(context.Background(), config.AuthConfig{
+		Enabled:            false,
+		DemoOrganizationID: "00000000-0000-0000-0000-000000000001",
+		ClientAllowlists: map[string][]string{
+			"graph-ui": {"/dev.v1.EngineeringSceneService/GetProjectEngineering"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("已登记的方法不应被拒：%v", err)
+	}
+	if _, err := New(context.Background(), config.AuthConfig{
+		Enabled:            false,
+		DemoOrganizationID: "00000000-0000-0000-0000-000000000001",
+		ClientAllowlists: map[string][]string{
+			"graph-ui": {"/dev.v1.EngineeringSceneService/GetProjects"},
+		},
+	}); err == nil {
+		t.Fatal("名单里出现未登记的方法应当在启动时被拒（多半是 RPC 改名后忘了同步）")
+	}
+	if _, err := New(context.Background(), config.AuthConfig{
+		Enabled:            false,
+		DemoOrganizationID: "00000000-0000-0000-0000-000000000001",
+		ClientAllowlists:   map[string][]string{"  ": {"/dev.v1.SystemService/Health"}},
+	}); err == nil {
+		t.Fatal("空客户端 id 应当被拒")
+	}
+}
+
+func TestClientAllowlistRestrictsOnlyListedClients(t *testing.T) {
+	authenticator := &Authenticator{
+		enabled: false,
+		demo: Principal{
+			Subject:            "gateway-user",
+			ClientID:           "graph-ui",
+			OrganizationID:     uuid.MustParse("00000000-0000-0000-0000-000000000001"),
+			OrganizationStatus: tenant.StatusActive,
+			Roles:              []string{"DEV_MEMBER"},
+		},
+		clientAllowlists: map[string][]string{
+			"graph-ui": {"/dev.v1.EngineeringSceneService/GetProjectEngineering"},
+		},
+	}
+	interceptor := authenticator.UnaryInterceptor()
+	ok := func(context.Context, any) (any, error) { return "ok", nil }
+
+	if _, err := interceptor(context.Background(), nil,
+		&grpc.UnaryServerInfo{FullMethod: "/dev.v1.EngineeringSceneService/GetProjectEngineering"}, ok); err != nil {
+		t.Fatalf("名单内的方法应放行：%v", err)
+	}
+	// 场景读取放行不等于该会话能调业务读写 RPC。
+	for _, method := range []string{
+		"/dev.v1.WorkItemService/CreateWorkItem",
+		"/dev.v1.WorkItemService/GetWorkItem",
+		"/dev.v1.WorkLogService/LogWork",
+	} {
+		if _, err := interceptor(context.Background(), nil,
+			&grpc.UnaryServerInfo{FullMethod: method}, ok); status.Code(err) != codes.PermissionDenied {
+			t.Fatalf("%s 不在名单内，应被拒，err=%v", method, err)
+		}
+	}
+
+	// 不在名单里的客户端行为不变：照常按方法矩阵授权。
+	authenticator.demo.ClientID = "devmaster-cli"
+	if _, err := interceptor(context.Background(), nil,
+		&grpc.UnaryServerInfo{FullMethod: "/dev.v1.WorkItemService/GetWorkItem"}, ok); err != nil {
+		t.Fatalf("未受限客户端应照常放行：%v", err)
 	}
 }

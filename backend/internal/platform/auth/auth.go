@@ -34,7 +34,10 @@ type Principal struct {
 	Type string
 	// Issuer 是 token 的实际签发方。人身份键是 (issuer, sub)；
 	// 双 issuer 过渡期不能再用全局 cfg.Auth.Issuer 代替。
-	Issuer             string
+	Issuer string
+	// ClientID 是 token 的 azp（换发令牌的客户端）。它回答"哪个应用在调"，
+	// 不是"这个人是谁"——只用于按客户端的方法白名单。
+	ClientID           string
 	OrganizationID     uuid.UUID
 	OrganizationCode   string
 	OrganizationStatus string
@@ -42,8 +45,12 @@ type Principal struct {
 }
 
 func (p Principal) HasRole(role string) bool {
-	for _, item := range p.Roles {
-		if item == role {
+	return containsString(p.Roles, role)
+}
+
+func containsString(values []string, want string) bool {
+	for _, item := range values {
+		if item == want {
 			return true
 		}
 	}
@@ -136,6 +143,12 @@ var MethodRules = map[string]Rule{
 
 	// 集成只读面：it-solution 的 devmaster-service 客户端带 org_ids 调用。
 	"/dev.v1.VersionRegistryService/CheckVersion": {RequireOrganization: true},
+
+	// 按幂等键回查（pump 的 UNKNOWN 收敛出口）：只读，组织内成员即可。
+	"/dev.v1.IdempotencyService/GetWriteOutcome": {RequireOrganization: true},
+	// Business Graph Gateway 的只读场景面。可见范围就是该组织，与业务读 RPC 相同；
+	// "网关会话不能调业务读写 RPC"由 auth.client_allowlists 保证，不压在方法规则里。
+	"/dev.v1.EngineeringSceneService/GetProjectEngineering": {RequireOrganization: true},
 }
 
 // TenantResolver 是 auth 对控制面的最小依赖：解析租户与成员关系。
@@ -151,9 +164,15 @@ type Authenticator struct {
 	verifiers map[string]*oidc.IDTokenVerifier
 	tenants   TenantResolver
 	demo      Principal
+	// clientAllowlists 按客户端（azp）限定可调方法的全集；不在名单的客户端不受影响。
+	clientAllowlists map[string][]string
 }
 
 func New(ctx context.Context, cfg config.AuthConfig) (*Authenticator, error) {
+	allowlists, err := normalizeClientAllowlists(cfg.ClientAllowlists)
+	if err != nil {
+		return nil, err
+	}
 	if !cfg.Enabled {
 		orgID, err := uuid.Parse(cfg.DemoOrganizationID)
 		if err != nil {
@@ -187,7 +206,34 @@ func New(ctx context.Context, cfg config.AuthConfig) (*Authenticator, error) {
 		}
 		verifiers[item.Issuer] = provider.Verifier(&oidc.Config{ClientID: item.Audience})
 	}
-	return &Authenticator{enabled: true, verifiers: verifiers}, nil
+	return &Authenticator{enabled: true, verifiers: verifiers, clientAllowlists: allowlists}, nil
+}
+
+// normalizeClientAllowlists 校验并复制"按客户端的方法白名单"。
+//
+// 名单里出现未登记的方法多半是 RPC 改名后忘了同步。放过去是静默的：要么多拒
+// 一个本该放行的调用，要么（名单为空时）把该客户端全拒。所以启动即拒。
+func normalizeClientAllowlists(configured map[string][]string) (map[string][]string, error) {
+	if len(configured) == 0 {
+		return nil, nil
+	}
+	out := make(map[string][]string, len(configured))
+	for client, methods := range configured {
+		client = strings.TrimSpace(client)
+		if client == "" {
+			return nil, errors.New("auth client_allowlists: client id is required")
+		}
+		allowed := make([]string, 0, len(methods))
+		for _, method := range methods {
+			method = strings.TrimSpace(method)
+			if _, ok := MethodRules[method]; !ok {
+				return nil, fmt.Errorf("auth client_allowlists[%s]: %s is not registered in the authorization matrix", client, method)
+			}
+			allowed = append(allowed, method)
+		}
+		out[client] = allowed
+	}
+	return out, nil
 }
 
 // WithTenantResolver 注入控制面解析器。启用 auth 时未注入会 fail-closed。
@@ -212,6 +258,12 @@ func (a *Authenticator) UnaryInterceptor() grpc.UnaryServerInterceptor {
 		principal, err := a.principalFrom(ctx)
 		if err != nil {
 			return nil, err
+		}
+		// 按客户端的方法白名单：名单内的客户端只能调列出的方法。给只读接入方用
+		// ——拿到 devmaster 受众的人员令牌，不等于那个应用能调业务读写 RPC。
+		if allowed, restricted := a.clientAllowlists[principal.ClientID]; restricted && !containsString(allowed, info.FullMethod) {
+			return nil, status.Errorf(codes.PermissionDenied,
+				"client %q is not allowed to call %s", principal.ClientID, info.FullMethod)
 		}
 		if rule.RequireOrganization && principal.OrganizationID == uuid.Nil {
 			return nil, status.Error(codes.Unauthenticated, "token has no organization")
@@ -264,6 +316,7 @@ func (a *Authenticator) principalFrom(ctx context.Context) (Principal, error) {
 		Organization    map[string]organizationClaim `json:"organization"`
 		OrganizationID  string                       `json:"org_id"`
 		OrganizationIDs []string                     `json:"org_ids"`
+		Azp             string                       `json:"azp"`
 	}
 	if err := token.Claims(&claims); err != nil {
 		return Principal{}, status.Errorf(codes.Unauthenticated, "invalid claims: %v", err)
@@ -297,6 +350,7 @@ func (a *Authenticator) principalFrom(ctx context.Context) (Principal, error) {
 		Subject:            token.Subject,
 		Type:               principalType,
 		Issuer:             issuer,
+		ClientID:           strings.TrimSpace(claims.Azp),
 		OrganizationID:     org.ID,
 		OrganizationCode:   org.Code,
 		OrganizationStatus: org.Status,

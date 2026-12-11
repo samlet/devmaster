@@ -280,24 +280,33 @@ devmaster version
 
 P1 再加 `work search`、`sprint`、`version`、`product`。
 
-### 4.4 输出
+另有**契约形**三个命令（2026-12-11 起，供 pump 这类提交泵调用；见
+[docs/17](17-机器接入面.md)）：
 
-默认人类表格；`--json` 输出稳定信封：
-
-```json
-{
-  "data": { ... },
-  "meta": {
-    "org": "saleshub-dev",
-    "server": "127.0.0.1:50091",
-    "request_id": "..."
-  }
-}
+```text
+devmaster operations [--json]
+devmaster submit --op <op> --file F --key K [--yes] [--json]
+devmaster status --op <op> --key K [--json]
 ```
 
-`--quiet` 只输出 ID/KEY，便于 shell。
+`submit` 不带 `--yes` 时只做本地严格解析，**在读凭据与拨号之前**退出 6；
+pump 的 `validate` 走这条路（零请求、零凭据）。首个 op 是 `work-item.create`。
+
+### 4.4 输出
+
+默认人类表格。`--json` 输出的是**原始 proto 消息 / 数组**（`encoding/json`），
+不是 `{data, meta}` 信封——早期草案里的信封与 `--quiet` 都没有落地，以代码为准。
+契约形命令的 `--json` 输出回执 JSON：
+
+```json
+{"ok": true, "workItem": {"key": "HOSP-7", "id": "<uuid>", "status": "BACKLOG"}}
+```
 
 ### 4.5 退出码
+
+两套词表，按命令族区分：
+
+**既有命令**（`work` / `agent` / `product` / `sprint` / `versions`）：
 
 | 码 | 含义 |
 | --- | --- |
@@ -310,14 +319,29 @@ P1 再加 `work search`、`sprint`、`version`、`product`。
 | 7 | 可重试（网络/服务不可用） |
 | 1 | 其他 |
 
-agent 脚本按退出码重试，不靠解析文案。
+既有命令**没有"结局未知"这一格**：7 混着"可能已提交"和"确定没提交"。
+要三态语义请用契约形命令。
+
+**契约形命令**（`submit` / `status` / `operations`）：
+
+| 码 | 含义 |
+| --- | --- |
+| 0 | COMMITTED |
+| 2 | PERMANENT（用法/本地错/意图问题；stderr 是结构化 JSON 信封） |
+| 4 | UNKNOWN（连接/超时/取消/内部——写可能已生效） |
+| 6 | 确认门：不带 `--yes`，零请求零凭据，本地校验通过 |
+
+stderr 信封：`{"error":{"category","code","message","outcomeKnown"}}`；
+`code` 用 gRPC 码名（`Aborted` / `NotFound` …）或本地码
+（`USAGE` / `LOCAL` / `NO_CREDENTIALS` / `BAD_INTENT` / `MISSING_KEY`）。
+同键异体是 `Aborted`。agent 脚本按退出码决定下一步，不靠解析文案。
 
 ### 4.6 安全
 
 - token 不通过命令行参数传递（避免 `ps` 泄漏）；只读 env/keyring/文件；
 - 日志与错误默认脱敏，不打印 token/secret；
-- 写操作默认打印目标并要求确认；`--yes` 显式关闭（agent 脚本自己传，不默认）；
-- `--dry-run` 对 create/assign/transition 只打印请求，不发写；
+- 契约形 `submit` 的确认门是"不带 `--yes` 就不发"；既有命令没有交互确认
+  （早期草案里的 `--yes` / `--dry-run` 只落在契约形这一族里）；
 - CLI 不提供 `DONE/CLOSED` 给 agent 角色；服务端仍会拒绝；
 - 配置文件不存 secret，只存 server/issuer/client_id/org/output。
 

@@ -1,0 +1,33 @@
+syntax = "proto3";
+
+package dev.v1;
+
+import "google/protobuf/any.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/xiaofeiwu/devmaster/backend/gen/go/dev/v1;devv1";
+
+message GetWriteOutcomeRequest {
+  // scope 与写方法一一对应（如 workitem.create），由 CLI 的 op 表给出。
+  string scope = 1;
+  string idempotency_key = 2;
+}
+
+message GetWriteOutcomeResponse {
+  string scope = 1;
+  string idempotency_key = 2;
+  // response 是当时缓存的成功响应，即原写方法的响应消息。
+  google.protobuf.Any response = 3;
+  // recorded_at 是幂等记录落库的时间，紧跟在业务写提交之后。
+  google.protobuf.Timestamp recorded_at = 4;
+  google.protobuf.Timestamp expires_at = 5;
+}
+
+// IdempotencyService 按幂等键回查一次写的结局，给 pump 这类"提交泵"做
+// UNKNOWN 的收敛出口。只读。
+//
+// 查不到返回 NOT_FOUND。它**不证明没提交**：记录只在业务写提交之后才落，
+// 且保留 7 天。调用方拿到 NOT_FOUND 应继续按"结局未知"处理，不得据此换键重提。
+service IdempotencyService {
+  rpc GetWriteOutcome(GetWriteOutcomeRequest) returns (GetWriteOutcomeResponse);
+}

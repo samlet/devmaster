@@ -32,15 +32,16 @@ type Config struct {
 }
 
 type Client struct {
-	conn      *grpc.ClientConn
-	workItems devv1.WorkItemServiceClient
-	workLogs  devv1.WorkLogServiceClient
-	products  devv1.ProductServiceClient
-	sprints   devv1.SprintServiceClient
-	versions  devv1.VersionServiceClient
-	tokens    TokenSource
-	org       string
-	timeout   time.Duration
+	conn        *grpc.ClientConn
+	workItems   devv1.WorkItemServiceClient
+	workLogs    devv1.WorkLogServiceClient
+	products    devv1.ProductServiceClient
+	sprints     devv1.SprintServiceClient
+	versions    devv1.VersionServiceClient
+	idempotency devv1.IdempotencyServiceClient
+	tokens      TokenSource
+	org         string
+	timeout     time.Duration
 }
 
 func New(cfg Config) (*Client, error) {
@@ -63,15 +64,16 @@ func New(cfg Config) (*Client, error) {
 		timeout = defaultTimeout
 	}
 	return &Client{
-		conn:      conn,
-		workItems: devv1.NewWorkItemServiceClient(conn),
-		workLogs:  devv1.NewWorkLogServiceClient(conn),
-		products:  devv1.NewProductServiceClient(conn),
-		sprints:   devv1.NewSprintServiceClient(conn),
-		versions:  devv1.NewVersionServiceClient(conn),
-		tokens:    cfg.TokenSource,
-		org:       strings.TrimSpace(cfg.OrganizationCode),
-		timeout:   timeout,
+		conn:        conn,
+		workItems:   devv1.NewWorkItemServiceClient(conn),
+		workLogs:    devv1.NewWorkLogServiceClient(conn),
+		products:    devv1.NewProductServiceClient(conn),
+		sprints:     devv1.NewSprintServiceClient(conn),
+		versions:    devv1.NewVersionServiceClient(conn),
+		idempotency: devv1.NewIdempotencyServiceClient(conn),
+		tokens:      cfg.TokenSource,
+		org:         strings.TrimSpace(cfg.OrganizationCode),
+		timeout:     timeout,
 	}, nil
 }
 
@@ -103,6 +105,9 @@ func (c *Client) WorkItems() devv1.WorkItemServiceClient { return c.workItems }
 
 // WorkLogs 返回工时客户端。
 func (c *Client) WorkLogs() devv1.WorkLogServiceClient { return c.workLogs }
+
+// Idempotency 返回按键回查客户端：用于给一次可能没送达的写找结局。
+func (c *Client) Idempotency() devv1.IdempotencyServiceClient { return c.idempotency }
 
 // CallContext 给高级调用方复用 token/org/超时。
 func (c *Client) CallContext(ctx context.Context) (context.Context, context.CancelFunc, error) {

@@ -30,6 +30,8 @@ func NewServer(
 	workLogService *WorkLogService,
 	versionRegistry *VersionRegistryService,
 	systemService *SystemService,
+	idempotencyService *IdempotencyService,
+	sceneService *EngineeringSceneService,
 ) *grpc.Server {
 	server := grpc.NewServer(
 		grpc.ChainUnaryInterceptor(
@@ -46,6 +48,8 @@ func NewServer(
 	devv1.RegisterWorkLogServiceServer(server, workLogService)
 	devv1.RegisterVersionRegistryServiceServer(server, versionRegistry)
 	devv1.RegisterSystemServiceServer(server, systemService)
+	devv1.RegisterIdempotencyServiceServer(server, idempotencyService)
+	devv1.RegisterEngineeringSceneServiceServer(server, sceneService)
 	reflection.Register(server)
 	return server
 }

@@ -132,6 +132,8 @@ func run() error {
 		grpctransport.NewWorkLogService(workLogService, db, logger),
 		grpctransport.NewVersionRegistryService(versionService, logger),
 		grpctransport.NewSystemService(),
+		grpctransport.NewIdempotencyService(db, logger),
+		grpctransport.NewEngineeringSceneService(reportService, logger),
 	)
 	grpcListener, err := net.Listen("tcp", cfg.Server.GRPCAddress)
 	if err != nil {
