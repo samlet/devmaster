@@ -83,7 +83,10 @@ func (s *Server) handleProvision(w http.ResponseWriter, r *http.Request) {
 		CompanyRef       string `json:"companyRef"`
 		ApproverTenantID string `json:"approverTenantId"`
 		ArtifactOrgID    string `json:"artifactOrgId"`
-		Admin            struct {
+		// 商会维度（docs/18 §4）：商会组织引用 + 本企业会员码，全有全无。
+		ChamberOrganizationRef string `json:"chamberOrganizationRef"`
+		ChamberMemberRef       string `json:"chamberMemberRef"`
+		Admin                  struct {
 			Issuer   string   `json:"issuer"`
 			Subjects []string `json:"subjects"`
 		} `json:"admin"`
@@ -110,21 +113,23 @@ func (s *Server) handleProvision(w http.ResponseWriter, r *http.Request) {
 	}
 	hash := sha256.Sum256(body)
 	result, err := s.store.Provision(r.Context(), tenant.ProvisionInput{
-		TenantRef:        payload.TenantRef,
-		ProvisionKey:     payload.ProvisionKey,
-		Code:             payload.Code,
-		DisplayName:      payload.DisplayName,
-		Plan:             payload.Plan,
-		SubscriptionID:   payload.SubscriptionID,
-		CompanyRef:       payload.CompanyRef,
-		ApproverTenantID: payload.ApproverTenantID,
-		ArtifactOrgID:    payload.ArtifactOrgID,
-		AdminIssuer:      payload.Admin.Issuer,
-		AdminSubjects:    payload.Admin.Subjects,
-		KeycloakOrgID:    payload.Keycloak.OrganizationID,
-		KeycloakOrgAlias: payload.Keycloak.Alias,
-		RequestHash:      hash,
-		Actor:            actor(r),
+		TenantRef:              payload.TenantRef,
+		ProvisionKey:           payload.ProvisionKey,
+		Code:                   payload.Code,
+		DisplayName:            payload.DisplayName,
+		Plan:                   payload.Plan,
+		SubscriptionID:         payload.SubscriptionID,
+		CompanyRef:             payload.CompanyRef,
+		ApproverTenantID:       payload.ApproverTenantID,
+		ArtifactOrgID:          payload.ArtifactOrgID,
+		ChamberOrganizationRef: payload.ChamberOrganizationRef,
+		ChamberMemberRef:       payload.ChamberMemberRef,
+		AdminIssuer:            payload.Admin.Issuer,
+		AdminSubjects:          payload.Admin.Subjects,
+		KeycloakOrgID:          payload.Keycloak.OrganizationID,
+		KeycloakOrgAlias:       payload.Keycloak.Alias,
+		RequestHash:            hash,
+		Actor:                  actor(r),
 	})
 	if err != nil {
 		s.writeError(w, err)

@@ -103,6 +103,25 @@ make saas-preflight         # 上线前检查（迁移/RLS/角色/issuer/platfor
 新 RPC 必须登记 `MethodRules`（覆盖率测试盯着）；新增只读接入方先问
 "要不要进 client_allowlists"。
 
+## 5a. 商会维度（2026-12-11 起）
+
+本仓的租户可以被 Chamber 识别为**某个会员企业的一个部署**，细则见
+[docs/18](docs/18-商会维度.md)，跨仓裁决见 chamber
+`docs/design/chamber-org-dimension-v1.md`。
+
+- 两个引用，**不能互推**：`chamberOrganizationRef`（商会组织，`chamber:<ns>:<uuid>`）
+  与 `chamberMemberRef`（本企业 `org_ref`，如 `ACME-PAPER`），分别落在
+  `organization_external_refs` 的 `chamber` / `chamber_member` 两个 system 上。
+- **全有全无**：开户时只给一条直接 `400`；读取侧 `ChamberBinding` 只有一条时返回
+  `ErrNotFound`，调用方必须 fail-closed——半套绑定第一次调准入才失败，最难排查。
+- **只做粒度校验**：`organization_ref` 是 Chamber 签发的不透明值，本仓不解析内部
+  uuid、不据此推导权限。
+- **不复制** Chamber 的会员状态/资质/信用，也不把商会塞进 `organization_id` 轴
+  （那是数据所有权，21 张表 FORCE RLS 的谓词）。
+- 今天**只记录绑定，没有准入调用**；`organization_external_refs` 主键
+  `(organization_id, system)` 也意味着**一个租户只能绑一个商会**。两个缺口都在
+  docs/18 §5 里如实登记，别当已闭环。
+
 ## 6. 已知的坑（踩过的）
 
 | 坑 | 表现 | 处理 |

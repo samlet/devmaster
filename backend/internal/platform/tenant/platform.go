@@ -18,6 +18,11 @@ var (
 	ErrConflict = errors.New("tenant conflict")
 	ErrInvalid  = errors.New("tenant request invalid")
 	codePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,62}$`)
+	// chamberOrganizationRefPattern 是 Chamber 签发引用的形态（不解析内部 uuid，
+	// 只挡粒度错误：数值 id、org_ref、人类可读 code）。格式见 chamber 仓
+	// docs/design/chamber-directory.md。
+	chamberOrganizationRefPattern = regexp.MustCompile(
+		`^chamber:[a-z0-9][a-z0-9-]{0,31}:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 )
 
 type ProvisionInput struct {
@@ -30,12 +35,18 @@ type ProvisionInput struct {
 	CompanyRef       string
 	ApproverTenantID string
 	ArtifactOrgID    string
-	AdminIssuer      string
-	AdminSubjects    []string
-	KeycloakOrgID    string
-	KeycloakOrgAlias string
-	RequestHash      [32]byte
-	Actor            string
+	// ChamberOrganizationRef / ChamberMemberRef 是商会维度（docs/18 §3）：
+	// 前者是 Chamber 签发的商会组织引用（chamber:<ns>:<uuid>），后者是本企业
+	// 在 Chamber 的会员企业码（org_ref）。两者必须同时给或同时不给——半套绑定
+	// 看起来像配好了，第一次调准入才失败。
+	ChamberOrganizationRef string
+	ChamberMemberRef       string
+	AdminIssuer            string
+	AdminSubjects          []string
+	KeycloakOrgID          string
+	KeycloakOrgAlias       string
+	RequestHash            [32]byte
+	Actor                  string
 }
 
 type ProvisionResult struct {
@@ -66,6 +77,28 @@ func (s *Store) Provision(ctx context.Context, in ProvisionInput) (ProvisionResu
 	}
 	if strings.TrimSpace(in.Plan) == "" {
 		in.Plan = "standard"
+	}
+	// 商会绑定全有全无（docs/18 §4.2）：半套绑定第一次调准入才失败，
+	// 是最难排查的形态，所以在开户事务之前就拒。
+	chamberOrgRef := strings.TrimSpace(in.ChamberOrganizationRef)
+	chamberMemberRef := strings.TrimSpace(in.ChamberMemberRef)
+	if (chamberOrgRef == "") != (chamberMemberRef == "") {
+		return ProvisionResult{}, fmt.Errorf(
+			"%w: chamberOrganizationRef and chamberMemberRef must be given together", ErrInvalid)
+	}
+	if chamberOrgRef != "" {
+		// 引用由 Chamber 签发、我方不解析内部 uuid；只校验形态，防止把
+		// 数值 id、org_ref 或 human-readable code 混进来。
+		if !chamberOrganizationRefPattern.MatchString(chamberOrgRef) {
+			return ProvisionResult{}, fmt.Errorf(
+				"%w: chamberOrganizationRef must match chamber:<namespace>:<uuid>", ErrInvalid)
+		}
+		if len(chamberMemberRef) > 128 || strings.IndexFunc(chamberMemberRef, func(r rune) bool {
+			return r < 0x21 || r > 0x7e
+		}) >= 0 {
+			return ProvisionResult{}, fmt.Errorf(
+				"%w: chamberMemberRef must be 1..128 printable ASCII without spaces", ErrInvalid)
+		}
 	}
 
 	tx, err := s.db.SQL.BeginTx(ctx, nil)
@@ -215,6 +248,24 @@ func (s *Store) Provision(ctx context.Context, in ProvisionInput) (ProvisionResu
 		}
 	}
 
+	// 商会维度两条引用：商会组织（哪家商会认的）+ 会员企业（这家企业在商会里是谁）。
+	// 缺一条都无法调准入，所以上面已经保证同时给或同时不给。
+	if chamberOrgRef != "" {
+		for system, externalID := range map[string]string{
+			"chamber":        chamberOrgRef,
+			"chamber_member": chamberMemberRef,
+		} {
+			if _, err := tx.ExecContext(ctx, `
+				INSERT INTO organization_external_refs (organization_id, system, external_id)
+				VALUES ($1, $2, $3)
+				ON CONFLICT (organization_id, system) DO UPDATE
+				SET external_id = excluded.external_id, updated_at = now()`,
+				orgID, system, externalID); err != nil {
+				return ProvisionResult{}, translateTenantError(err, "insert chamber external ref")
+			}
+		}
+	}
+
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO platform_tenant_bindings (tenant_ref, organization_id, subscription_id, state)
 		VALUES ($1, $2, $3, 'READY')`,
@@ -239,6 +290,8 @@ func (s *Store) Provision(ctx context.Context, in ProvisionInput) (ProvisionResu
 		"company_ref":     in.CompanyRef,
 		"approver_tenant": in.ApproverTenantID,
 		"artifact_org":    in.ArtifactOrgID,
+		"chamber_org":     chamberOrgRef,
+		"chamber_member":  chamberMemberRef,
 	})
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO platform_tenant_audit_events

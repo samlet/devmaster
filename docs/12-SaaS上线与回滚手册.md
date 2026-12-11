@@ -15,6 +15,7 @@
 | 平台面 | `DEVMASTER_PLATFORM_ADDR`、`DEVMASTER_PLATFORM_TOKEN`；非 loopback 必须 TLS |
 | 控制台 | BFF secret ≥32；session secret ≥32；OIDC issuer/client/redirect 正确 |
 | 外部映射 | 开户时带 `companyRef` / `approverTenantId` / `artifactOrgId`；缺失时对应链 fail-closed |
+| 商会绑定 | 可选：开户时带 `chamberOrganizationRef` + `chamberMemberRef`（**全有全无**，缺一条直接 400）。只做粒度校验、不解析内部 uuid；准入调用未接，见 [docs/18](18-商会维度.md) §5 |
 | 证据 | `make check`、`make web-check`、`make saas-acceptance`、`make saas-preflight` |
 
 ## 2. 环境变量

@@ -1,6 +1,7 @@
 package platform_test
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -30,6 +31,8 @@ func TestProvisionLifecycleIdempotency(t *testing.T) {
 	code := "it-" + uuid.NewString()[:8]
 	tenantRef := "tenant_" + uuid.NewString()
 	provisionKey := "sub-" + uuid.NewString() + "/1"
+	chamberOrgRef := "chamber:it:" + uuid.NewString()
+	memberRef := "IT-MEMBER-" + uuid.NewString()[:8]
 	body := func(code string) string {
 		payload := map[string]any{
 			"tenantRef":        tenantRef,
@@ -40,6 +43,9 @@ func TestProvisionLifecycleIdempotency(t *testing.T) {
 			"companyRef":       "C001",
 			"approverTenantId": "default",
 			"artifactOrgId":    "00000000-0000-0000-0000-000000000001",
+			// 商会维度：商会组织引用 + 会员企业码，全有全无（docs/18 §4）。
+			"chamberOrganizationRef": chamberOrgRef,
+			"chamberMemberRef":       memberRef,
 			"admin": map[string]any{
 				"issuer":   "https://idp.example.com/realms/orchard",
 				"subjects": []string{"admin-1"},
@@ -57,6 +63,19 @@ func TestProvisionLifecycleIdempotency(t *testing.T) {
 		t.Fatalf("provision payload=%v", payload)
 	}
 	orgRef := payload["organizationRef"].(string)
+
+	// 商会绑定随开户事务写入（docs/18 §4）；两条引用缺一不可。
+	orgID, err := uuid.Parse(strings.TrimPrefix(orgRef, "org_"))
+	if err != nil {
+		t.Fatalf("provision returned an unparsable organization ref %q: %v", orgRef, err)
+	}
+	chamberRefs, err := store.ChamberBinding(context.Background(), orgID)
+	if err != nil {
+		t.Fatalf("chamber binding after provision: %v", err)
+	}
+	if chamberRefs.OrganizationRef != chamberOrgRef || chamberRefs.MemberRef != memberRef {
+		t.Fatalf("chamber binding = %+v, want %s / %s", chamberRefs, chamberOrgRef, memberRef)
+	}
 
 	recorder, payload = do(t, handler, http.MethodPost, "/platform/v1/tenants", body(code))
 	if recorder.Code != http.StatusOK || payload["created"] != false {
